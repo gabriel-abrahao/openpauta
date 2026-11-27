@@ -2,6 +2,7 @@ import { acceptedExtensions } from '../importers';
 import { addFiles, deleteScore, listScores, matches, type AddOutcome } from '../library/library';
 import type { ScoreRecord } from '../library/db';
 import { h, toast } from './dom';
+import { clearSharedMarker, sharedMarker, takeSharedFiles } from '../share/receive';
 import { getSettings, saveSettings } from '../settings';
 import { checkOmrServer } from '../importers/omr';
 import {
@@ -64,8 +65,10 @@ export function renderLibrary(root: HTMLElement): () => void {
   });
   const dropHint = h('div', { class: 'drop-overlay' }, 'Drop MusicXML files to add them');
 
-  async function handleFiles(files: FileList | File[]) {
-    if (!files.length) return;
+  /** Imports files; returns the ids of newly added scores. */
+  async function handleFiles(files: FileList | File[]): Promise<string[]> {
+    if (!files.length) return [];
+    const added: string[] = [];
     const all = Array.from(files);
     // Library backups are restored, everything else is imported as a score.
     for (const b of all.filter(isBackupFile)) {
@@ -83,8 +86,29 @@ export function renderLibrary(root: HTMLElement): () => void {
       if (!needsOcr) toast('Adding…'); // OCR shows its own progress panel
       const res = await addFiles(scores);
       toast(summarize(res), 5000);
+      for (const r of res) if (r.ok) added.push(r.record.id);
     }
     await refresh();
+    return added;
+  }
+
+  /** Files shared from Android's share sheet (stored by the service worker). */
+  async function handleShared() {
+    const marker = sharedMarker();
+    if (marker) clearSharedMarker();
+    if (marker === 'none') return toast('Only files (scores, PDFs, images) can be shared to this app', 5000);
+    if (marker === 'error') return toast('Could not read the shared file', 5000);
+    const files = await takeSharedFiles(); // removed from storage right away: no re-import loops
+    if (!files.length) {
+      if (marker) toast('The shared file was not received. Please try sharing again.', 5000);
+      return;
+    }
+    try {
+      const added = await handleFiles(files);
+      if (added.length === 1) location.hash = `#/score/${encodeURIComponent(added[0])}`;
+    } catch (e) {
+      toast(`Could not import the shared file: ${(e as Error).message}`, 6000);
+    }
   }
 
   async function addSample() {
@@ -470,7 +494,7 @@ export function renderLibrary(root: HTMLElement): () => void {
     scrim,
     sheet,
   );
-  void refresh();
+  void refresh().then(handleShared);
 
   return () => {
     offFolder();

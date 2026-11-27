@@ -15,6 +15,12 @@ Browser-based sheet music player (installable PWA) for phone and desktop.
 
 Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite-plugin-pwa.
 
+## Sharing from Android
+Install the app first (Chrome menu → **Install app** / **Add to Home screen**). It then appears in Android's
+share sheet as **Sheets**: share a screenshot, photo or PDF of sheet music and it is recognized right away
+(on-device OCR; the one-time engine download is confirmed first). Shared MusicXML/.mxl files are imported
+and opened directly, `.smplib` backups are restored. Works on Android/ChromeOS (Web Share Target); not on iOS.
+
 ## Desktop app (Windows, fully offline incl. OCR)
 One folder with the player, Python, homr and its models (~250 MB zip). Double-click `SheetMusicPlayer.exe`; it
 opens the player in an app window and handles PDF/PNG/JPG import locally.
@@ -30,10 +36,11 @@ npm run dev        # http://localhost:5173
 npm run build      # type-check + production build in dist/
 ```
 
-Smoke test (headless Chrome via Python Playwright):
+Tests (headless Chrome via Python Playwright; fixtures in `tests/fixtures/`):
 ```bash
 npm run build && npx vite preview --port 4173 &
-python3 tests/smoke.py
+APP_URL=http://localhost:4173/ python3 tests/smoke.py          # library, playback, transpose
+APP_URL=http://localhost:4173/ python3 tests/share_target.py   # Android share target + on-device OCR
 ```
 
 ## Structure

@@ -28,27 +28,52 @@ export default defineConfig({
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Android: the installed app appears in the share sheet for scores, PDFs and images.
+        share_target: {
+          action: './share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [
+              {
+                name: 'files',
+                accept: [
+                  'image/*',
+                  'application/pdf',
+                  'application/vnd.recordare.musicxml+xml',
+                  'application/vnd.recordare.musicxml',
+                  'application/xml',
+                  'text/xml',
+                  'application/zip',
+                  'application/octet-stream',
+                  '.musicxml',
+                  '.xml',
+                  '.mxl',
+                  '.smplib',
+                  '.pdf',
+                  '.png',
+                  '.jpg',
+                  '.jpeg',
+                  '.webp',
+                ],
+              },
+            ],
+          },
+        },
       },
-      workbox: {
+      // Custom service worker (src/sw.ts): precache + OCR runtime caching + Android share target.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: {
         // App shell, music font and SoundFont are cached so the app works offline.
         globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,musicxml}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        // On-device OCR assets (~200 MB) are only fetched when OCR is first used.
+        // On-device OCR assets (~200 MB) are only fetched when OCR is first used (runtime-cached in sw.ts).
         globIgnores: ['omr/**'],
-        runtimeCaching: [
-          {
-            // Pyodide, wheels, onnxruntime-web, homr code. (Models are cached by the OCR worker itself.)
-            urlPattern: ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'smp-omr-runtime', expiration: { maxEntries: 50 } },
-          },
-          {
-            // onnxruntime-web WASM (15 MB), only needed for OCR
-            urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'smp-wasm', expiration: { maxEntries: 5 } },
-          },
-        ],
       },
     }),
   ],
