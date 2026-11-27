@@ -10,6 +10,47 @@ from homr.music_xml_generator import XmlGeneratorArguments  # noqa: E402
 from homr.relieur import process_concat  # noqa: E402
 from js import omrPage  # noqa: E402
 
+TITLE_DETECTION = False  # set by the worker when RapidOCR + its models are shipped
+_RAPIDOCR_MODELS = "/lib/py/rapidocr/models/"
+
+
+class _SyncExecutor:
+    """homr runs title detection in a thread; Pyodide has none, so run it right away."""
+
+    def submit(self, fn, *args, **kwargs):
+        from concurrent.futures import Future
+
+        import time
+
+        f = Future()
+        t0 = time.time()
+        try:
+            f.set_result(fn(*args, **kwargs))
+            print(f"title detection took {time.time() - t0:.1f} s", file=sys.stderr)
+        except Exception as e:  # a failed title must not fail the page
+            print(f"title detection failed: {e}", file=sys.stderr)
+            f.set_result("")
+        return f
+
+
+def _setup_title_reader() -> bool:
+    if not TITLE_DETECTION:
+        return False
+    import homr.title_detection as td
+
+    if td._reader is None:
+        from rapidocr import RapidOCR
+
+        td._reader = RapidOCR(
+            params={
+                "Det.model_path": _RAPIDOCR_MODELS + "PP-OCRv6_det_small.onnx",
+                "Rec.model_path": _RAPIDOCR_MODELS + "PP-OCRv6_rec_small.onnx",
+                "Cls.model_path": _RAPIDOCR_MODELS + "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+            }
+        )
+    td._executor = _SyncExecutor()
+    return True
+
 
 def recognize(paths):
     """Recognize each page (skipping pages without music) and merge them into one MusicXML string."""
@@ -25,11 +66,18 @@ def recognize(paths):
         title_detection=False,
     )
     xml_args = XmlGeneratorArguments(False, None, None)
+    try:
+        with_title = _setup_title_reader()
+    except Exception as e:
+        print(f"title detection unavailable: {e}", file=sys.stderr)
+        with_title = False
+    title_config = ProcessingConfig(**{**config.__dict__, "title_detection": True}) if with_title else config
     done, skipped = [], []
     for i, path in enumerate(paths, start=1):
         omrPage(i, len(paths))
         try:
-            done.append(process_image(path, config, xml_args))
+            # The title is read from the first page (text above the first staff).
+            done.append(process_image(path, title_config if i == 1 else config, xml_args))
         except Exception as e:  # blank page, cover, text-only page…
             print(f"page {i} failed: {e}", file=sys.stderr)
             skipped.append(i)

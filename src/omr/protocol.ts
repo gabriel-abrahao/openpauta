@@ -8,7 +8,11 @@ export interface OmrManifest {
   homr: string;
   pyodide: string;
   files: { path: string; bytes: number }[];
-  models: { file: string; dir: string; bytes: number }[];
+  models: { file: string; dir: string; pkg?: string; bytes: number; meta?: Record<string, string> }[];
+  wheels?: string[];
+  /** Pure-Python wheels (file names in pyodide/) loaded by URL. */
+  extraWheels?: string[];
+  titleDetection?: boolean;
   totalBytes: number;
 }
 

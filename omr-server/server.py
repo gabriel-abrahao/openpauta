@@ -11,8 +11,9 @@ Then in the app: Library -> ⚙ -> OCR server URL = http://localhost:8765
 
 Endpoints
   GET  /health          -> {"ok": true}
-  POST /omr             body = file bytes, header X-Filename: name.pdf|png|jpg
-                        -> {"musicxml": "...", "pages": n, "warnings": [...]}
+  POST /omr             body = file bytes, header X-Filename: name.pdf|png|jpg|<title>.pages.zip
+                        (.pages.zip = several pages in order, made by the app)
+                        -> {"musicxml": "...", "pages": n, "title": "...", "warnings": [...]}
 
 Uses only the standard library + homr's own dependencies (pypdfium2, Pillow).
 """
@@ -40,22 +41,51 @@ SELF_CMD = [sys.executable] if FROZEN else [sys.executable, str(Path(__file__).r
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: no console flashes on Windows
 
 
-def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = 300) -> list[Path]:
+def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = 300, only: list[int] | None = None, prefix: str = "page") -> list[Path]:
+    """Render PDF pages (all, or the 1-based page numbers in `only`) to grayscale PNGs."""
     import pypdfium2 as pdfium
 
     doc = pdfium.PdfDocument(str(pdf))
     paths = []
-    for i in range(len(doc)):
-        img = doc[i].render(scale=dpi / 72).to_pil().convert("L")
-        p = out_dir / f"page-{i + 1:03d}.png"
+    for n in only or range(1, len(doc) + 1):
+        img = doc[n - 1].render(scale=dpi / 72).to_pil().convert("L")
+        p = out_dir / f"{prefix}-{n:03d}.png"
         img.save(p)
         paths.append(p)
     return paths
 
 
-def run_homr(image: Path) -> Path:
-    subprocess.run([*SELF_CMD, "--homr", "--no-title", str(image)], check=True, capture_output=True,
-                   timeout=900, creationflags=NO_WINDOW)
+def bundle_to_images(data: bytes, out_dir: Path) -> list[Path]:
+    """A page bundle from the app (<title>.pages.zip): original files + pages.json with the page order."""
+    import io
+    import zipfile
+
+    z = zipfile.ZipFile(io.BytesIO(data))
+    meta = json.loads(z.read("pages.json"))
+    images: list[Path] = []
+    for i, page in enumerate(meta["pages"], start=1):
+        name = page["file"]
+        if not name.startswith("files/") or ".." in name:
+            raise ValueError(f"Bad page entry: {name}")
+        suffix = Path(name).suffix.lower()
+        src = out_dir / f"src-{i:03d}{suffix}"
+        src.write_bytes(z.read(name))
+        if suffix == ".pdf":
+            images += pdf_to_images(src, out_dir, only=[int(page.get("page") or 1)], prefix=f"p{i:03d}")
+        elif suffix in IMAGE_EXT:
+            images.append(src)
+        else:
+            raise ValueError(f"Unsupported page type: {suffix}")
+    return images
+
+
+TITLE_DETECTION = True  # set by --no-title-detection
+
+
+def run_homr(image: Path, title: bool = False) -> Path:
+    """Run homr on one page. With `title`, homr also reads the title above the first staff (RapidOCR)."""
+    args = [*SELF_CMD, "--homr", *([] if title and TITLE_DETECTION else ["--no-title"]), str(image)]
+    subprocess.run(args, check=True, capture_output=True, timeout=900, creationflags=NO_WINDOW)
     out = image.with_suffix(".musicxml")
     if not out.exists():
         raise RuntimeError(f"homr produced no output for {image.name}")
@@ -110,7 +140,9 @@ def recognize(data: bytes, filename: str) -> dict:
     ext = Path(filename).suffix.lower()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        if ext == ".pdf":
+        if filename.lower().endswith(".pages.zip"):
+            images = bundle_to_images(data, tmp)
+        elif ext == ".pdf":
             src = tmp / "input.pdf"
             src.write_bytes(data)
             images = pdf_to_images(src, tmp)
@@ -125,7 +157,7 @@ def recognize(data: bytes, filename: str) -> dict:
         outputs, skipped = [], []
         for i, p in enumerate(images, start=1):
             try:
-                outputs.append(run_homr(p))
+                outputs.append(run_homr(p, title=i == 1))  # the title is on the first page
             except Exception:
                 skipped.append(i)  # blank pages, covers, text-only pages
         if not outputs:
@@ -138,6 +170,7 @@ def recognize(data: bytes, filename: str) -> dict:
         return {
             "musicxml": '<?xml version="1.0" encoding="UTF-8"?>\n' + xml,
             "pages": len(images),
+            "title": (tree.getroot().findtext("work/work-title") or "").strip(),
             "warnings": warnings,
         }
 
@@ -235,7 +268,10 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--static", help="folder with the built web app to serve at / (default: bundled app if packaged)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the app window on start")
+    ap.add_argument("--no-title-detection", action="store_true", help="don't read song titles (slightly faster)")
     a = ap.parse_args()
+    global TITLE_DETECTION
+    TITLE_DETECTION = not a.no_title_detection
 
     static = Path(a.static) if a.static else (BUNDLE_DIR / "web" if (BUNDLE_DIR / "web").is_dir() else None)
     Handler.static_dir = static.resolve() if static else None

@@ -12,6 +12,9 @@ Browser-based sheet music player (installable PWA) for phone and desktop.
 - Transpose (±12 semitones, key signatures follow), speed 50–150 %, metronome, count-in
 - Per-score settings are remembered; works offline once loaded
 - Optional: import PDF / PNG / JPG through a local OCR server (`omr-server/`, uses homr); results are marked "needs review"
+- Several pages at once: add (or share) several images/PDFs together and they can be combined into one score —
+  reorder pages (drag ⋮⋮ or ↑/↓), remove or add pages, set a title; OCR reads them in that order
+- Song titles are read from the first page (text above the first staff, homr + RapidOCR), on-device and on the server
 
 Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite-plugin-pwa.
 
