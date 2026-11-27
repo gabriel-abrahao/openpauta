@@ -14,6 +14,21 @@ export async function checkOmrServer(url: string): Promise<string> {
   return j.engine ?? 'unknown engine';
 }
 
+let sameOriginProbe: Promise<string | undefined> | undefined;
+
+/**
+ * The OCR server to use: the one set in settings, or the server this page is
+ * served from (the packaged desktop app serves the player and OCR together).
+ */
+export function resolveOmrServer(): Promise<string | undefined> {
+  const configured = getSettings().omrServerUrl?.trim();
+  if (configured) return Promise.resolve(configured);
+  sameOriginProbe ??= checkOmrServer(location.origin)
+    .then(() => location.origin)
+    .catch(() => undefined);
+  return sameOriginProbe;
+}
+
 /**
  * Optical music recognition: sends a PDF/image to the user's local OMR server
  * (see omr-server/) and stores the returned MusicXML. Results are marked
@@ -26,7 +41,7 @@ export const omrImporter: Importer = {
     return EXTENSIONS.includes(ext(file.name));
   },
   async import(file): Promise<ImportResult> {
-    const base = getSettings().omrServerUrl?.trim();
+    const base = await resolveOmrServer();
     if (!base) throw new Error('PDF/image import needs an OCR server. Set it in the library settings (⚙).');
     let res: Response;
     try {

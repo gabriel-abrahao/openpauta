@@ -1,0 +1,73 @@
+name: Desktop app (Windows)
+
+# Builds SheetMusicPlayer-windows.zip: the player + offline OCR (homr) in one folder.
+# Run manually (Actions tab -> "Desktop app (Windows)" -> Run workflow), or push a tag like v0.2.0
+# to also publish it as a GitHub Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['desktop/**', 'omr-server/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install OCR engine and packager
+        run: |
+          python -m pip install --upgrade pip
+          pip install homr onnxruntime pyinstaller
+      - name: Download OCR models
+        run: homr --init
+
+      - name: Package
+        run: python desktop/build.py
+
+      - name: Smoke test (start app, check health, recognize a page)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath desktop/dist/SheetMusicPlayer/SheetMusicPlayer.exe -ArgumentList '--no-browser','--port','8799' -PassThru
+          Start-Sleep -Seconds 10
+          Invoke-RestMethod http://localhost:8799/health
+          $index = Invoke-WebRequest http://localhost:8799/ -UseBasicParsing
+          if ($index.StatusCode -ne 200) { throw "index not served" }
+          $r = Invoke-RestMethod -Method Post -Uri http://localhost:8799/omr -InFile desktop/test-page.png -Headers @{ 'X-Filename' = 'test-page.png' } -TimeoutSec 600
+          if (-not $r.musicxml) { throw "OCR returned no MusicXML: $($r.error)" }
+          Write-Host "OCR ok, $($r.musicxml.Length) chars, warnings: $($r.warnings)"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Copy-Item desktop/README-desktop.txt desktop/dist/SheetMusicPlayer/README.txt
+          Compress-Archive -Path desktop/dist/SheetMusicPlayer -DestinationPath SheetMusicPlayer-windows.zip -CompressionLevel Optimal
+          "{0:N0} MB" -f ((Get-Item SheetMusicPlayer-windows.zip).Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SheetMusicPlayer-windows
+          path: SheetMusicPlayer-windows.zip
+          retention-days: 30
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SheetMusicPlayer-windows.zip
+          generate_release_notes: true

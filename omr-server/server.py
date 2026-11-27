@@ -18,10 +18,13 @@ Uses only the standard library + homr's own dependencies (pypdfium2, Pillow).
 """
 import argparse
 import json
-import shutil
+import mimetypes
+import os
 import subprocess
 import sys
 import tempfile
+import threading
+import webbrowser
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +32,12 @@ from pathlib import Path
 
 MAX_BYTES = 50 * 1024 * 1024
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
-HOMR = shutil.which("homr") or "homr"
+FROZEN = getattr(sys, "frozen", False)  # True inside the packaged desktop app (PyInstaller)
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+# homr runs in a child process (it is memory hungry and not thread safe): we re-invoke
+# this same program with --homr, which works both from source and when packaged.
+SELF_CMD = [sys.executable] if FROZEN else [sys.executable, str(Path(__file__).resolve())]
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: no console flashes on Windows
 
 
 def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = 300) -> list[Path]:
@@ -46,7 +54,8 @@ def pdf_to_images(pdf: Path, out_dir: Path, dpi: int = 300) -> list[Path]:
 
 
 def run_homr(image: Path) -> Path:
-    subprocess.run([HOMR, "--no-title", str(image)], check=True, capture_output=True, timeout=900)
+    subprocess.run([*SELF_CMD, "--homr", "--no-title", str(image)], check=True, capture_output=True,
+                   timeout=900, creationflags=NO_WINDOW)
     out = image.with_suffix(".musicxml")
     if not out.exists():
         raise RuntimeError(f"homr produced no output for {image.name}")
@@ -155,11 +164,30 @@ class Handler(BaseHTTPRequestHandler):
         self._cors()
         self.end_headers()
 
+    static_dir: Path | None = None
+
     def do_GET(self):
-        if self.path.rstrip("/") in ("", "/health"):
-            self._send(200, {"ok": True, "engine": "homr"})
-        else:
-            self._send(404, {"error": "not found"})
+        path = self.path.split("?", 1)[0]
+        if path == "/health":
+            return self._send(200, {"ok": True, "engine": "homr"})
+        if self.static_dir is None:
+            return self._send(404, {"error": "not found"})
+        rel = path.lstrip("/") or "index.html"
+        f = (self.static_dir / rel).resolve()
+        if not f.is_relative_to(self.static_dir) or not f.is_file():
+            f = self.static_dir / "index.html"
+        body = f.read_bytes()
+        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        if f.suffix in (".mjs", ".js"):
+            ctype = "text/javascript"
+        elif f.suffix == ".webmanifest":
+            ctype = "application/manifest+json"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         if self.path.rstrip("/") != "/omr":
@@ -178,10 +206,54 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("[omr] " + fmt % args + "\n")
 
 
-if __name__ == "__main__":
+def open_app_window(url: str) -> None:
+    """Open the player in an app-style window (Edge/Chrome --app) if available, else the default browser."""
+    if os.name == "nt":
+        for exe in (
+            r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+            r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
+            r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+            r"%LocalAppData%\Google\Chrome\Application\chrome.exe",
+        ):
+            exe = os.path.expandvars(exe)
+            if os.path.exists(exe):
+                subprocess.Popen([exe, f"--app={url}"])
+                return
+    webbrowser.open(url)
+
+
+def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "--homr":  # child process mode, see SELF_CMD
+        sys.argv = ["homr", *sys.argv[2:]]
+        from homr.main import main as homr_main
+
+        homr_main()
+        return
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to accept connections from your LAN")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--static", help="folder with the built web app to serve at / (default: bundled app if packaged)")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the app window on start")
     a = ap.parse_args()
-    print(f"OMR server on http://{a.host}:{a.port} (engine: homr)")
-    ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
+
+    static = Path(a.static) if a.static else (BUNDLE_DIR / "web" if (BUNDLE_DIR / "web").is_dir() else None)
+    Handler.static_dir = static.resolve() if static else None
+    url = f"http://{'localhost' if a.host in ('127.0.0.1', '0.0.0.0') else a.host}:{a.port}/"
+    try:
+        server = ThreadingHTTPServer((a.host, a.port), Handler)
+    except OSError:
+        # Already running (e.g. double-clicked twice): just open the window.
+        print(f"Port {a.port} is in use; assuming Sheet Music Player is already running.")
+        if Handler.static_dir and not a.no_browser:
+            open_app_window(url)
+        return
+    print("Sheet Music Player" if Handler.static_dir else "OMR server", f"running at {url}", flush=True)
+    print("Keep this window open while using the app. Close it to quit.", flush=True)
+    if Handler.static_dir and not a.no_browser:
+        threading.Timer(0.8, open_app_window, args=(url,)).start()
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
