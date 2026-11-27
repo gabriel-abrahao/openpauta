@@ -7,6 +7,8 @@ export const RUNTIME_CACHE = 'smp-omr-runtime';
 export interface OmrManifest {
   homr: string;
   pyodide: string;
+  /** Versioned folder (below omr/) holding everything except the models, e.g. "v-1a2b3c4d5e/". */
+  assets?: string;
   files: { path: string; bytes: number }[];
   models: { file: string; dir: string; pkg?: string; bytes: number; meta?: Record<string, string> }[];
   wheels?: string[];

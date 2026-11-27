@@ -9,7 +9,7 @@ import { ExpirationPlugin } from 'workbox-expiration';
 import { addPlugins, cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import type { WorkboxPlugin } from 'workbox-core/types';
 import { registerRoute } from 'workbox-routing';
-import { CacheFirst } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst } from 'workbox-strategies';
 import { SHARE_CACHE, sharedFileUrl, sharedIndexUrl, type SharedIndex } from './share/protocol';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<string | { url: string; revision: string | null }> };
@@ -40,9 +40,14 @@ addPlugins([isolation]);
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// Pyodide, wheels, homr code (models are cached by the OCR worker itself).
+// OCR engine manifest: network first so engine updates are noticed, cached for offline use.
 registerRoute(
-  ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/'),
+  ({ url }) => url.pathname.endsWith('/omr/manifest.json'),
+  new NetworkFirst({ cacheName: 'smp-omr-manifest', networkTimeoutSeconds: 4 }),
+);
+// Pyodide, wheels, homr code (versioned URLs omr/v-<hash>/; models are cached by the OCR worker itself).
+registerRoute(
+  ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/') && !url.pathname.endsWith('/manifest.json'),
   new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 }), isolation] }),
 );
 // onnxruntime-web WASM (15 MB), only needed for OCR.
