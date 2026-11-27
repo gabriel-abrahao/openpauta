@@ -32,11 +32,13 @@ export const musicXmlImporter: Importer = {
     } catch (e) {
       throw new Error(`Could not read "${file.name}" as MusicXML: ${(e as Error).message ?? e}`);
     }
-    const tracks = score.tracks.map((t, i) => t.name?.trim() || `Track ${i + 1}`);
-    const composer = [score.artist, score.music].map((s) => s?.trim()).find(Boolean);
+    // alphaTab returns text with non-breaking spaces; store normal spaces so search works.
+    const clean = (s?: string) => s?.replace(/\u00a0/g, ' ').trim();
+    const tracks = score.tracks.map((t, i) => clean(t.name) || `Track ${i + 1}`);
+    const composer = [score.artist, score.music].map(clean).find(Boolean);
     return {
       data,
-      title: score.title?.trim() || stripExt(file.name),
+      title: clean(score.title) || stripExt(file.name),
       composer,
       tracks,
       status: 'ok',

@@ -15,6 +15,8 @@ import {
   secondsPerPage,
 } from '../omr/local';
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
+import { askCombine } from './combineSheet';
+import { isImage, isPagesBundle, isPdf } from '../omr/pages';
 import { BACKUP_EXT, download, exportLibrary, importLibrary, isBackupFile } from '../storage/backup';
 import {
   chooseFolder,
@@ -80,9 +82,16 @@ export function renderLibrary(root: HTMLElement): () => void {
         toast(`Could not restore "${b.name}": ${(e as Error).message}`, 6000);
       }
     }
-    const scores = all.filter((f) => !isBackupFile(f));
+    let scores = all.filter((f) => !isBackupFile(f));
+    // Several images (maybe with PDFs) at once: offer to read them as pages of one score.
+    const pageFiles = scores.filter((f) => isImage(f) || isPdf(f));
+    if (pageFiles.length >= 2 && pageFiles.some(isImage)) {
+      const choice = await askCombine(pageFiles);
+      if (choice.mode !== 'separate') scores = scores.filter((f) => !pageFiles.includes(f));
+      if (choice.mode === 'combine') scores.push(choice.bundle);
+    }
     if (scores.length) {
-      const needsOcr = scores.some((f) => /\.(pdf|png|jpe?g|webp)$/i.test(f.name));
+      const needsOcr = scores.some((f) => isImage(f) || isPdf(f) || isPagesBundle(f));
       if (!needsOcr) toast('Adding…'); // OCR shows its own progress panel
       const res = await addFiles(scores);
       toast(summarize(res), 5000);

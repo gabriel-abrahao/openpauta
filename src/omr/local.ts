@@ -2,6 +2,7 @@
 import { MODEL_CACHE, RUNTIME_CACHE, type OcrProgress, type OmrManifest } from './protocol';
 import { grantedFolder } from '../storage/folder';
 import { readFile } from '../storage/fsAccess';
+import { isPagesBundle, isPdf, readPagesBundle } from './pages';
 
 export type { OcrProgress } from './protocol';
 export type ProgressFn = (p: OcrProgress) => void;
@@ -166,23 +167,41 @@ export async function countPdfPages(file: File): Promise<number> {
   return n;
 }
 
-async function pdfToPages(file: File, onProgress?: ProgressFn): Promise<{ name: string; data: ArrayBuffer }[]> {
+/** Render one PDF page (1-based) to PNG; ~300 dpi capped at `maxWidth` px for memory. */
+export async function renderPdfPage(file: File, pageNo: number, maxWidth = 2500): Promise<Blob> {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  try {
+    return await renderLoadedPage(doc, pageNo, maxWidth);
+  } finally {
+    await doc.cleanup?.();
+  }
+}
+
+type PdfDoc = Awaited<ReturnType<Awaited<ReturnType<typeof loadPdfJs>>['getDocument']>['promise']>;
+
+async function renderLoadedPage(doc: PdfDoc, pageNo: number, maxWidth: number): Promise<Blob> {
+  const page = await doc.getPage(pageNo);
+  const vp1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(300 / 72, maxWidth / vp1.width) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(vp.width);
+  canvas.height = Math.round(vp.height);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+  return new Blob([await canvasToPng(canvas)], { type: 'image/png' });
+}
+
+async function pdfToPages(file: File, onProgress?: ProgressFn, only?: number): Promise<{ name: string; data: ArrayBuffer }[]> {
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const pages: { name: string; data: ArrayBuffer }[] = [];
-  for (let i = 1; i <= doc.numPages; i++) {
-    onProgress?.({ stage: 'prepare', detail: `Reading PDF page ${i} of ${doc.numPages}` });
-    const page = await doc.getPage(i);
-    const vp1 = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: Math.min(300 / 72, 2500 / vp1.width) }); // ~300 dpi, capped for memory
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(vp.width);
-    canvas.height = Math.round(vp.height);
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
-    pages.push({ name: `page-${i}.png`, data: await canvasToPng(canvas) });
+  const nums = only ? [only] : Array.from({ length: doc.numPages }, (_, i) => i + 1);
+  for (const i of nums) {
+    onProgress?.({ stage: 'prepare', detail: only ? `Reading PDF page ${i}` : `Reading PDF page ${i} of ${doc.numPages}` });
+    pages.push({ name: `page-${i}.png`, data: await (await renderLoadedPage(doc, i, 2500)).arrayBuffer() });
   }
   await doc.cleanup?.();
   return pages;
@@ -197,12 +216,26 @@ async function imageToPage(file: File): Promise<{ name: string; data: ArrayBuffe
   return { name: 'page.png', data: await canvasToPng(c) };
 }
 
+/** Page images for a file: an image, every page of a PDF, or the ordered pages of a page bundle. */
+async function filePages(file: File, onProgress?: ProgressFn): Promise<{ name: string; data: ArrayBuffer }[]> {
+  if (isPagesBundle(file)) {
+    const { pages } = await readPagesBundle(file);
+    const out: { name: string; data: ArrayBuffer }[] = [];
+    for (const [i, p] of pages.entries()) {
+      onProgress?.({ stage: 'prepare', detail: `Preparing page ${i + 1} of ${pages.length}` });
+      out.push(...(isPdf(p.file) ? await pdfToPages(p.file, undefined, p.page ?? 1) : [await imageToPage(p.file)]));
+    }
+    return out;
+  }
+  return isPdf(file) ? pdfToPages(file, onProgress) : [await imageToPage(file)];
+}
+
 export async function recognizeLocally(
   file: File,
   onProgress?: ProgressFn,
 ): Promise<{ xml: string; pages: number; skipped: number[] }> {
   listener = onProgress ?? null;
-  const pages = /\.pdf$/i.test(file.name) ? await pdfToPages(file, onProgress) : [await imageToPage(file)];
+  const pages = await filePages(file, onProgress);
   const id = nextId++;
   let recognitionStart = 0;
   listener = (p) => {

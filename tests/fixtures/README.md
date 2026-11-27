@@ -21,3 +21,10 @@ Real scans (no ground truth), from the example data of the Audiveris project
 
 Score OMR output against ground truth with a note-sequence comparison
 (e.g. music21: compare per-staff pitch/duration sequences).
+
+## `multi/` – several pages combined into one score
+- `two-page-a.{musicxml,png}`: page 1 of an original 8-bar tune, printed title "Two Page Tune", starts on C4 (rising)
+- `two-page-b.{musicxml,png}`: page 2 (no title), starts on G5 — so the merged score's first note shows the page order
+- `dichterliebe-p1.png`, `dichterliebe-p2.png`: the two pages of `complex/Dichterliebe01.pdf` (200 dpi, grayscale)
+
+Used by `tests/multi_page.py` (combine, reorder, drag, cancel, separate import, share, title detection).

@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install homr onnxruntime onnx && homr --init
+      - run: pip install homr onnxruntime onnx && homr --init && python -c "from rapidocr import RapidOCR; RapidOCR()"
       - run: python scripts/prepare-omr-assets.py
       - run: npm run build
       - uses: actions/configure-pages@v5

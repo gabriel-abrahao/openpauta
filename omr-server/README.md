@@ -17,6 +17,12 @@ Options: run `python server.py --host 0.0.0.0` behind an HTTPS tunnel on your co
 (e.g. `tailscale serve 8765`, then use the `https://<machine>.<tailnet>.ts.net` URL), or import PDFs from
 the desktop browser (where `http://localhost` is allowed).
 
+## Multiple pages and titles
+- The app sends several pages combined into one score as `<title>.pages.zip` (the original images/PDFs plus
+  `pages.json` with the page order); the server reads them in that order and merges them into one MusicXML.
+- The song title is read from the first page (homr's title detection with RapidOCR) and returned as `title`.
+  Start with `--no-title-detection` to skip it (saves ~1–3 s per score).
+
 ## Evaluation (Nov 2026, homr 0.7.1, 2-core CPU, no GPU)
 Speed: 10–20 s per page.
 

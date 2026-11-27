@@ -4,7 +4,12 @@ Usage: python weight_only_int8.py IN.onnx OUT.onnx   (do NOT apply to the decode
 import sys, numpy as np, onnx
 from onnx import numpy_helper, helper, TensorProto
 src, dst = sys.argv[1], sys.argv[2]
-m = onnx.load(src); g = m.graph
+m = onnx.load(src)
+# Per-channel DequantizeLinear (axis) needs opset >= 13; older models (e.g. RapidOCR's, opset 11) are upgraded first.
+if next((o.version for o in m.opset_import if o.domain in ("", "ai.onnx")), 13) < 13:
+    from onnx import version_converter
+    m = version_converter.convert_version(m, 13)
+g = m.graph
 inits = {i.name: i for i in g.initializer}
 targets = {n.input[1]: n.op_type for n in g.node if n.op_type in ("Conv", "MatMul", "Gemm", "ConvTranspose") and len(n.input) > 1 and n.input[1] in inits}
 new = []

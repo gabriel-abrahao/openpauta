@@ -79,6 +79,8 @@ const TA = { float32: Float32Array, float16: Uint16Array, int64: BigInt64Array, 
 type DT = keyof typeof TA;
 
 const sessions = new Map<string, ort.InferenceSession>();
+/** Custom model metadata (e.g. RapidOCR's character list), which onnxruntime-web doesn't expose. */
+const modelMeta = new Map<string, Record<string, string>>();
 const fileBuffers = new Map<string, ArrayBuffer>();
 let ready: Promise<PyodideLike> | null = null;
 
@@ -156,7 +158,7 @@ function setupBridge() {
         fileBuffers.delete(`models/${key}`); // the session has its own copy
         sessions.set(key, s);
       }
-      return { inputs: s.inputNames, outputs: s.outputNames };
+      return { inputs: s.inputNames, outputs: s.outputNames, meta: modelMeta.get(key) ?? {} };
     },
     async run(key: string, feeds: Record<string, { type: DT; dims: number[]; data: Uint8Array }>, outputNames: string[]) {
       if (key.startsWith('encoder')) {
@@ -208,27 +210,39 @@ async function init(base: string): Promise<PyodideLike> {
     if (f.path.startsWith('models/') || f.path.endsWith('.zip') || f.path.endsWith('.py')) fileBuffers.set(f.path, buf);
   }
   await pruneOldModels(manifest);
+  for (const m of manifest.models) if (m.meta) modelMeta.set(m.file, m.meta);
 
   // 2. Start Python + load packages (from cache now) + homr.
   progress({ stage: 'start', detail: 'Starting Python' });
   const { loadPyodide } = await import(/* @vite-ignore */ `${base}omr/pyodide/pyodide.mjs`);
   const py: PyodideLike = await loadPyodide({ indexURL: `${base}omr/pyodide/` });
   progress({ stage: 'start', detail: 'Loading image libraries' });
-  await py.loadPackage(['numpy', 'opencv-python', 'pillow', 'typing-extensions']);
+  await py.loadPackage([
+    ...(manifest.wheels ?? ['numpy', 'opencv-python', 'pillow', 'typing-extensions']),
+    ...(manifest.extraWheels ?? []).map((w) => `${base}omr/pyodide/${w}`),
+  ]);
   progress({ stage: 'start', detail: 'Loading OCR code' });
   py.unpackArchive(fileBuffers.get('homr.zip')!, 'zip', { extractDir: '/lib/py' });
+  if (fileBuffers.has('rapidocr.zip')) py.unpackArchive(fileBuffers.get('rapidocr.zip')!, 'zip', { extractDir: '/lib/py' });
   py.FS.mkdirTree('/lib/py/onnxruntime');
   py.FS.writeFile('/lib/py/onnxruntime/__init__.py', new TextDecoder().decode(fileBuffers.get('ort_shim.py')!));
   py.FS.writeFile('/lib/py/driver.py', new TextDecoder().decode(fileBuffers.get('driver.py')!));
-  for (const k of ['homr.zip', 'ort_shim.py', 'driver.py']) fileBuffers.delete(k);
-  // Modules homr imports but does not need in the browser (title OCR, PDF rendering, downloads).
-  for (const m of ['rapidocr', 'pypdfium2', 'requests']) {
+  for (const k of ['homr.zip', 'rapidocr.zip', 'ort_shim.py', 'driver.py']) fileBuffers.delete(k);
+  // Modules homr imports but does not need in the browser (PDF rendering, downloads; RapidOCR if not shipped).
+  const stubs = ['pypdfium2', 'requests', ...(manifest.titleDetection ? [] : ['rapidocr'])];
+  for (const m of stubs) {
     py.FS.mkdirTree(`/lib/py/${m}`);
     py.FS.writeFile(`/lib/py/${m}/__init__.py`, 'class RapidOCR:\n    pass\n');
   }
-  // Empty placeholders: homr checks the model files exist; real bytes come through the bridge.
-  for (const m of manifest.models) py.FS.writeFile(`/lib/py/homr/${m.dir}/${m.file}`, '');
-  await py.runPythonAsync('import sys; sys.path.insert(0, "/lib/py"); import driver');
+  // Empty placeholders: homr/RapidOCR check the model files exist; real bytes come through the bridge.
+  for (const m of manifest.models) {
+    const dir = `/lib/py/${m.pkg ?? `homr/${m.dir}`}`;
+    py.FS.mkdirTree(dir);
+    py.FS.writeFile(`${dir}/${m.file}`, '');
+  }
+  await py.runPythonAsync(
+    `import sys; sys.path.insert(0, "/lib/py"); import driver; driver.TITLE_DETECTION = ${manifest.titleDetection ? 'True' : 'False'}`,
+  );
   progress({ stage: 'ready' });
   return py;
 }

@@ -16,6 +16,29 @@ def get_available_providers():
     return ["CPUExecutionProvider"]
 
 
+def get_device():
+    return "CPU"
+
+
+class GraphOptimizationLevel:
+    ORT_DISABLE_ALL = 0
+    ORT_ENABLE_BASIC = 1
+    ORT_ENABLE_EXTENDED = 2
+    ORT_ENABLE_ALL = 99
+
+
+class SessionOptions:
+    """Accepts any option (RapidOCR sets threads, arena, logging); onnxruntime-web picks its own."""
+
+    def __setattr__(self, name, value):
+        object.__setattr__(self, name, value)
+
+
+class _ModelMeta:
+    def __init__(self, meta):
+        self.custom_metadata_map = meta
+
+
 def set_default_logger_severity(_level):
     pass
 
@@ -73,6 +96,10 @@ class InferenceSession:
         meta = run_sync(omrBridge.load(self.key)).to_py()
         self._inputs = [_Arg(n) for n in meta["inputs"]]
         self._outputs = [_Arg(n) for n in meta["outputs"]]
+        self._meta = dict(meta.get("meta") or {})
+
+    def get_modelmeta(self):
+        return _ModelMeta(self._meta)
 
     def get_inputs(self):
         return self._inputs
