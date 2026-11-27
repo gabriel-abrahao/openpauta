@@ -2,6 +2,8 @@ import { acceptedExtensions } from '../importers';
 import { addFiles, deleteScore, listScores, matches, type AddOutcome } from '../library/library';
 import type { ScoreRecord } from '../library/db';
 import { h, toast } from './dom';
+import { getSettings, saveSettings } from '../settings';
+import { checkOmrServer } from '../importers/omr';
 
 const SAMPLE_URL = new URL('samples/ode-to-joy.musicxml', document.baseURI).href;
 
@@ -42,7 +44,8 @@ export function renderLibrary(root: HTMLElement): () => void {
 
   async function handleFiles(files: FileList | File[]) {
     if (!files.length) return;
-    toast('Adding…');
+    const needsOcr = Array.from(files).some((f) => /\.(pdf|png|jpe?g|webp)$/i.test(f.name));
+    toast(needsOcr ? 'Recognizing sheet music… (about 15 s per page)' : 'Adding…', 120000);
     const res = await addFiles(Array.from(files));
     toast(summarize(res), 5000);
     await refresh();
@@ -104,6 +107,7 @@ export function renderLibrary(root: HTMLElement): () => void {
             `${s.sourceName} · added ${formatDate(s.addedAt)}`,
             s.status === 'needs-review' ? h('span', { class: 'badge' }, 'needs review') : null,
           ),
+          s.warnings?.length ? h('div', { class: 'score-meta warn' }, s.warnings.join(' · ')) : null,
         ),
         del,
       ),
@@ -176,16 +180,79 @@ export function renderLibrary(root: HTMLElement): () => void {
   };
   document.addEventListener('click', disarm);
 
+  // Settings sheet (OCR server)
+  const urlInput = h('input', {
+    type: 'url',
+    class: 'search',
+    placeholder: 'http://localhost:8765',
+    'aria-label': 'OCR server URL',
+  });
+  urlInput.value = getSettings().omrServerUrl ?? '';
+  const testResult = h('div', { class: 'hint faint', style: 'text-align:left' }, '');
+  const scrim = h('div', { class: 'scrim', hidden: true });
+  const sheet = h(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-label': 'Settings', hidden: true },
+    h('div', { class: 'sheet-handle' }),
+    h('div', { class: 'sheet-title' }, 'OCR server (for PDF / image import)'),
+    h(
+      'p',
+      { class: 'faint', style: 'font-size:.85rem;margin:0 0 10px' },
+      'Run omr-server/server.py on your computer and enter its address. Leave empty to import MusicXML only.',
+    ),
+    urlInput,
+    h(
+      'div',
+      { class: 'sheet-ctrl', style: 'justify-content:flex-end' },
+      h(
+        'button',
+        {
+          class: 'btn',
+          onclick: async () => {
+            testResult.textContent = 'Testing…';
+            try {
+              testResult.textContent = `Connected (${await checkOmrServer(urlInput.value.trim())})`;
+            } catch (e) {
+              testResult.textContent = `Not reachable: ${(e as Error).message}`;
+            }
+          },
+        },
+        'Test',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn primary',
+          onclick: () => {
+            saveSettings({ ...getSettings(), omrServerUrl: urlInput.value.trim() || undefined });
+            openSettings(false);
+            toast('Settings saved');
+          },
+        },
+        'Save',
+      ),
+    ),
+    testResult,
+  );
+  const openSettings = (open: boolean) => {
+    sheet.hidden = !open;
+    scrim.hidden = !open;
+  };
+  scrim.addEventListener('click', () => openSettings(false));
+
   root.replaceChildren(
     h(
       'header',
       { class: 'topbar' },
       h('h1', {}, 'Library'),
+      h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
     ),
     h('main', { class: 'library' }, search, listEl),
     fileInput,
     dropHint,
+    scrim,
+    sheet,
   );
   void refresh();
 

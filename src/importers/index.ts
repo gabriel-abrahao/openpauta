@@ -1,9 +1,9 @@
 import { musicXmlImporter } from './musicxml';
+import { omrImporter } from './omr';
 import type { Importer } from './types';
 
 // Order matters: first importer that accepts a file wins.
-// Later: add an OMR importer for .pdf/.png/.jpg here.
-export const importers: Importer[] = [musicXmlImporter];
+export const importers: Importer[] = [musicXmlImporter, omrImporter];
 
 export const acceptedExtensions = importers.flatMap((i) => i.extensions);
 

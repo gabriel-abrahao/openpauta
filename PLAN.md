@@ -1,5 +1,7 @@
 # Sheet Music Player — Implementation Plan
 
+**Status (2026-11-27):** phases 1–6 done and deployed; transposition added; phase 7 prototype done (local homr server + app importer). See omr-server/README.md for the evaluation.
+
 Browser-based (PWA) sheet music player for mobile and desktop. Reads MusicXML and plays it back with basic MIDI sound, with a library, display modes, multi-track mute/solo, a follow cursor and speed control. OCR (OMR) of PDF/PNG sheets is planned for later; the architecture must leave room for it.
 
 ## Stack

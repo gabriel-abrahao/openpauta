@@ -11,6 +11,7 @@ Browser-based sheet music player (installable PWA) for phone and desktop.
 - Track mixer with mute / solo
 - Transpose (±12 semitones, key signatures follow), speed 50–150 %, metronome, count-in
 - Per-score settings are remembered; works offline once loaded
+- Optional: import PDF / PNG / JPG through a local OCR server (`omr-server/`, uses homr); results are marked "needs review"
 
 Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite-plugin-pwa.
 
