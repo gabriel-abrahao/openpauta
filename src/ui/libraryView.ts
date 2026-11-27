@@ -454,6 +454,32 @@ export function renderLibrary(root: HTMLElement): () => void {
   );
   sheet.append(storageSection);
 
+  const REPO = 'https://github.com/gabriel-abrahao/sheet-music-playe';
+  const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  sheet.append(
+    h(
+      'div',
+      { class: 'about' },
+      h('div', { class: 'sheet-title', style: 'margin-top:16px' }, 'About & licenses'),
+      h(
+        'p',
+        { class: 'faint' },
+        'Sheet Music Player is free software under the GNU AGPL-3.0-or-later. ',
+        link(REPO, 'Source code'),
+        ' · ',
+        link(`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`, 'Third-party licenses'),
+      ),
+      h(
+        'p',
+        { class: 'faint' },
+        'Uses alphaTab (MPL-2.0), Bravura font (OFL), Sonivox SoundFont (Apache-2.0), pdf.js, Dexie (Apache-2.0), ' +
+          'and for OCR homr (AGPL-3.0), onnxruntime (MIT), Pyodide (MPL-2.0), OpenCV (Apache-2.0), NumPy (BSD). ' +
+          'OCR models trained on DeepScoresV2 (CC BY 4.0, Tuggener et al.), OpenScore, GrandStaff, Camera-PrIMuS ' +
+          '(non-commercial) and others.',
+      ),
+    ),
+  );
+
   // Banner when the chosen folder needs permission again (browsers ask after a restart).
   const banner = h('div', { class: 'banner', hidden: true });
   async function refreshBanner() {

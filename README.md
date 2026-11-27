@@ -52,3 +52,13 @@ src/ui/          library view, score view (transport, settings sheet, mixer)
 ```
 
 See `PLAN.md` for the roadmap, including OCR/OMR of PDF/PNG.
+
+## License
+Sheet Music Player is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
+study, modify and share it; if you distribute it, or run a modified version for others over a network,
+you must make your source code available under the same license.
+
+The AGPL is required because the OCR engine [homr](https://github.com/liebharc/homr) (AGPL-3.0) is built in.
+Its model weights were partly trained on a dataset licensed for non-commercial use only (Camera-PrIMuS),
+so commercial use of the OCR feature is not recommended. Third-party components and their licenses:
+`THIRD_PARTY_NOTICES.md`.

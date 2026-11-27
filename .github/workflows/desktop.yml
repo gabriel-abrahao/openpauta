@@ -56,6 +56,8 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item desktop/README-desktop.txt desktop/dist/SheetMusicPlayer/README.txt
+          Copy-Item LICENSE desktop/dist/SheetMusicPlayer/LICENSE.txt
+          Copy-Item THIRD_PARTY_NOTICES.md desktop/dist/SheetMusicPlayer/THIRD_PARTY_NOTICES.md
           Compress-Archive -Path desktop/dist/SheetMusicPlayer -DestinationPath SheetMusicPlayer-windows.zip -CompressionLevel Optimal
           "{0:N0} MB" -f ((Get-Item SheetMusicPlayer-windows.zip).Length / 1MB)
 
