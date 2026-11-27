@@ -15,6 +15,14 @@ Browser-based sheet music player (installable PWA) for phone and desktop.
 
 Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite-plugin-pwa.
 
+## Desktop app (Windows, fully offline incl. OCR)
+One folder with the player, Python, homr and its models (~250 MB zip). Double-click `SheetMusicPlayer.exe`; it
+opens the player in an app window and handles PDF/PNG/JPG import locally.
+
+- Download: Actions → "Desktop app (Windows)" → latest run → artifact `SheetMusicPlayer-windows`,
+  or from Releases once a `v*` tag is pushed.
+- Build yourself: see `desktop/build.py` (needs `npm run build`, `pip install homr onnxruntime pyinstaller`, `homr --init`).
+
 ## Develop
 ```bash
 npm install
