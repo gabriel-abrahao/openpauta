@@ -60,8 +60,12 @@ def main():
                 z.write(p, Path("homr") / p.relative_to(homr_dir))
     model_info = []
     for m in models:
-        shutil.copy2(m, OUT / "models" / m.name)
-        model_info.append({"file": m.name, "dir": m.parent.name, "bytes": m.stat().st_size})
+        out = OUT / "models" / m.name
+        if m.name.startswith(("segnet", "encoder")) and _quantize(m, out):
+            print("weight-only int8:", m.name, f"{m.stat().st_size / 1e6:.0f} -> {out.stat().st_size / 1e6:.0f} MB")
+        else:
+            shutil.copy2(m, out)  # the decoder is already int8
+        model_info.append({"file": m.name, "dir": m.parent.name, "bytes": out.stat().st_size})
 
     for f in (ROOT / "src" / "omr" / "py").glob("*.py"):
         shutil.copy2(f, OUT / f.name)
@@ -82,6 +86,20 @@ def main():
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1))
     print(f"OCR assets ready in {OUT} ({total / 1e6:.0f} MB)")
+
+
+def _quantize(src: Path, dst: Path) -> bool:
+    """Store segnet/encoder weights as int8 (~4x smaller download, same fp32 compute and accuracy).
+    Needs `pip install onnx`; falls back to the original model without it."""
+    try:
+        import onnx  # noqa: F401
+    except ImportError:
+        print("onnx not installed: shipping full-size models")
+        return False
+    import subprocess
+
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "weight_only_int8.py"), str(src), str(dst)], check=True)
+    return True
 
 
 def _dist_version(name):
