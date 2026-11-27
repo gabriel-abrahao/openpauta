@@ -1,0 +1,42 @@
+import Dexie, { type Table } from 'dexie';
+
+export type ScoreStatus = 'ok' | 'needs-review';
+
+export interface ScorePrefs {
+  layout?: 'page' | 'horizontal';
+  speed?: number;
+  muted?: number[];
+  solo?: number[];
+}
+
+export interface ScoreRecord {
+  id: string;
+  title: string;
+  composer?: string;
+  tracks: string[];
+  /** Original file as added by the user (MusicXML, .mxl, later PDF/PNG). */
+  source: Blob;
+  sourceName: string;
+  sourceType: string;
+  /** Bytes alphaTab loads (MusicXML or compressed MusicXML). For OMR imports this is generated MusicXML. */
+  data: ArrayBuffer;
+  /** SHA-256 of the original file, used to skip duplicates. */
+  hash: string;
+  status: ScoreStatus;
+  warnings?: string[];
+  addedAt: number;
+  lastOpenedAt?: number;
+  prefs?: ScorePrefs;
+}
+
+class LibraryDB extends Dexie {
+  scores!: Table<ScoreRecord, string>;
+  constructor() {
+    super('sheet-music-player');
+    this.version(1).stores({
+      scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
+    });
+  }
+}
+
+export const db = new LibraryDB();

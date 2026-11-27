@@ -1,0 +1,24 @@
+{
+  "name": "sheet-music-player",
+  "version": "0.1.0",
+  "description": "Browser-based sheet music player (PWA)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "^1.9.0",
+    "dexie": "^4.4.7"
+  },
+  "devDependencies": {
+    "@coderline/alphatab-vite": "^1.9.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  },
+  "private": true,
+  "type": "module"
+}
