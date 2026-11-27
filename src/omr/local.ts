@@ -7,10 +7,30 @@ export type { OcrProgress } from './protocol';
 export type ProgressFn = (p: OcrProgress) => void;
 
 const BASE = new URL('./', document.baseURI).href;
+
+/** Optional tuning/diagnostic overrides, e.g. localStorage['smp.ocrOpts'] = '{"threads":2,"lazy":false}'. */
+function ocrOpts(): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem('smp.ocrOpts') ?? '{}');
+  } catch {
+    return {};
+  }
+}
 const SEC_PER_PAGE_KEY = 'smp.ocrSecPerPage';
 const DEFAULT_SEC_PER_PAGE = 90; // measured ~60–95 s/page on a 2-core laptop; refined after each run
 
 let worker: Worker | null = null;
+
+export interface OcrDiagnostics {
+  totalMs: number;
+  threads: number;
+  isolated: boolean;
+  lazy: boolean;
+  stats: Record<string, { calls: number; ortMs: number; jsMs: number; pyMs: number }>;
+}
+let lastDiagnostics: OcrDiagnostics | null = null;
+/** Timing breakdown of the most recent recognition (for the speed test / bug reports). */
+export const getLastOcrDiagnostics = () => lastDiagnostics;
 let engineReady = false;
 let nextId = 1;
 let listener: ProgressFn | null = null;
@@ -97,6 +117,8 @@ function getWorker(): Worker {
       prepareWaiters.forEach((w) => w.resolve());
       prepareWaiters = [];
     } else if (m.type === 'done') {
+      lastDiagnostics = m.diagnostics ?? null;
+      (window as unknown as { __ocrDiagnostics?: unknown }).__ocrDiagnostics = lastDiagnostics;
       pending.get(m.id)?.resolve({ xml: m.xml, skipped: m.skipped });
       pending.delete(m.id);
     } else if (m.type === 'error') {
@@ -134,7 +156,7 @@ export function prepareLocalOcr(onProgress?: ProgressFn): Promise<void> {
   listener = onProgress ?? null;
   return new Promise<void>((resolve, reject) => {
     prepareWaiters.push({ resolve: () => resolve(), reject });
-    void grantedFolder().then((folder) => getWorker().postMessage({ type: 'prepare', base: BASE, folder }));
+    void grantedFolder().then((folder) => getWorker().postMessage({ type: 'prepare', base: BASE, folder, opts: ocrOpts() }));
   });
 }
 
@@ -212,7 +234,7 @@ export async function recognizeLocally(
   const result = (await new Promise((resolve, reject) => {
     pending.set(id, { resolve: resolve as Waiter['resolve'], reject });
     void grantedFolder().then((folder) =>
-      getWorker().postMessage({ type: 'recognize', base: BASE, folder, id, pages }, pages.map((p) => p.data)),
+      getWorker().postMessage({ type: 'recognize', base: BASE, folder, opts: ocrOpts(), id, pages }, pages.map((p) => p.data)),
     );
   })) as { xml: string; skipped: number[] };
   if (recognitionStart) recordPageTime((performance.now() - recognitionStart) / 1000 / pages.length);

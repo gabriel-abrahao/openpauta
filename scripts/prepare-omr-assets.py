@@ -70,6 +70,18 @@ def main():
     for f in (ROOT / "src" / "omr" / "py").glob("*.py"):
         shutil.copy2(f, OUT / f.name)
 
+    # Version everything except the models (whose names already contain a content hash) under
+    # omr/v-<hash>/: the service worker caches /omr/ cache-first, so changed files need new URLs.
+    h = hashlib.sha256()
+    for p in sorted(x for x in OUT.rglob("*") if x.is_file() and "models" not in x.parts):
+        h.update(str(p.relative_to(OUT)).encode())
+        h.update(p.read_bytes())
+    assets = f"v-{h.hexdigest()[:10]}"
+    (OUT / assets).mkdir()
+    for p in list(OUT.iterdir()):
+        if p.name not in ("models", assets):
+            shutil.move(str(p), OUT / assets / p.name)
+
     files = sorted(
         ({"path": str(p.relative_to(OUT)).replace("\\", "/"), "bytes": p.stat().st_size}
          for p in OUT.rglob("*") if p.is_file() and p.name != "manifest.json"),
@@ -77,6 +89,7 @@ def main():
     )
     total = sum(f["bytes"] for f in files)
     manifest = {
+        "assets": assets + "/",
         "files": files,
         "homr": getattr(homr, "__version__", None) or _dist_version("homr"),
         "pyodide": version,

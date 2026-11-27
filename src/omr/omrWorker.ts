@@ -11,9 +11,23 @@ import { MODEL_CACHE, RUNTIME_CACHE, type OcrProgress, type OmrManifest } from '
 
 import type { FsDirHandle } from '../storage/fsAccess';
 
+/** Tuning/diagnostic options (defaults are the recommended settings). */
+export interface OcrOpts {
+  lazy?: boolean; // keep model outputs (KV cache) on the JS side
+  threads?: number; // override onnxruntime thread count
+}
+
 type InMsg =
-  | { type: 'prepare'; base: string; folder: FsDirHandle | null }
-  | { type: 'recognize'; base: string; folder: FsDirHandle | null; id: number; pages: { name: string; data: ArrayBuffer }[] };
+  | { type: 'prepare'; base: string; folder: FsDirHandle | null; opts?: OcrOpts }
+  | {
+      type: 'recognize';
+      base: string;
+      folder: FsDirHandle | null;
+      opts?: OcrOpts;
+      id: number;
+      pages: { name: string; data: ArrayBuffer }[];
+    };
+let opts: OcrOpts = {};
 
 /** If the user chose a storage folder, the big model files live there (ocr-engine/models/). */
 let folder: FsDirHandle | null = null;
@@ -79,6 +93,15 @@ const TA = { float32: Float32Array, float16: Uint16Array, int64: BigInt64Array, 
 type DT = keyof typeof TA;
 
 const sessions = new Map<string, ort.InferenceSession>();
+
+/** Per-model timing (ms) for diagnostics: ORT compute vs. data conversion in JS and Python. */
+type Stat = { calls: number; ortMs: number; jsMs: number; pyMs: number };
+let stats: Record<string, Stat> = {};
+const stat = (key: string) => (stats[key] ??= { calls: 0, ortMs: 0, jsMs: 0, pyMs: 0 });
+const shortKey = (key: string) => key.split('_')[0];
+/** Tensors kept on the JS side, referenced from Python by id (avoids copying the KV cache every step). */
+const refs = new Map<number, ort.Tensor>();
+let nextRef = 1;
 const fileBuffers = new Map<string, ArrayBuffer>();
 let ready: Promise<PyodideLike> | null = null;
 
@@ -142,6 +165,7 @@ async function getFile(base: string, path: string, onBytes: (n: number) => void)
 
 function setupBridge() {
   self.omrBridge = {
+    lazy: () => opts.lazy !== false,
     async load(key: string) {
       let s = sessions.get(key);
       if (!s) {
@@ -158,7 +182,17 @@ function setupBridge() {
       }
       return { inputs: s.inputNames, outputs: s.outputNames };
     },
-    async run(key: string, feeds: Record<string, { type: DT; dims: number[]; data: Uint8Array }>, outputNames: string[]) {
+    /** Python-side conversion time, reported by ort_shim.py. */
+    pyTime(key: string, ms: number) {
+      stat(shortKey(key)).pyMs += ms;
+    },
+    async run(
+      key: string,
+      feeds: Record<string, { type: DT; dims: number[]; data: Uint8Array } | { ref: number }>,
+      outputNames: string[],
+      lazy: boolean,
+    ) {
+      const t0 = performance.now();
       if (key.startsWith('encoder')) {
         staff++;
         progress({ stage: 'page', page: curPage, pages: curPages, detail: `Reading staff ${staff}` });
@@ -166,17 +200,42 @@ function setupBridge() {
       const s = sessions.get(key)!;
       const f: Record<string, ort.Tensor> = {};
       for (const [name, t] of Object.entries(feeds)) {
+        if ('ref' in t) {
+          f[name] = refs.get(t.ref)!; // tensor kept on the JS side (e.g. decoder KV cache)
+          continue;
+        }
         const u8 = t.data.slice(); // own, aligned buffer
         const C = TA[t.type];
         f[name] = new ort.Tensor(t.type, new C(u8.buffer, 0, u8.byteLength / C.BYTES_PER_ELEMENT) as never, t.dims);
       }
+      const t1 = performance.now();
       const r = await s.run(f, outputNames);
-      const out: Record<string, { type: string; dims: readonly number[]; data: Uint8Array }> = {};
+      const t2 = performance.now();
+      const out: Record<string, { type: string; dims: readonly number[]; data?: Uint8Array; ref?: number }> = {};
       for (const n of outputNames) {
-        const d = r[n].data as ArrayBufferView;
-        out[n] = { type: r[n].type, dims: r[n].dims, data: new Uint8Array(d.buffer, d.byteOffset, d.byteLength) };
+        if (lazy) {
+          const id = nextRef++;
+          refs.set(id, r[n]);
+          out[n] = { type: r[n].type, dims: r[n].dims, ref: id };
+        } else {
+          const d = r[n].data as ArrayBufferView;
+          out[n] = { type: r[n].type, dims: r[n].dims, data: new Uint8Array(d.buffer, d.byteOffset, d.byteLength) };
+        }
       }
+      const st = stat(shortKey(key));
+      st.calls++;
+      st.ortMs += t2 - t1;
+      st.jsMs += t1 - t0 + (performance.now() - t2);
       return out;
+    },
+    /** Lazy outputs: Python fetches the data only when it actually reads a tensor. */
+    get(ref: number) {
+      const t = refs.get(ref)!;
+      const d = t.data as ArrayBufferView;
+      return { type: t.type, dims: t.dims, data: new Uint8Array(d.buffer, d.byteOffset, d.byteLength) };
+    },
+    release(ref: number) {
+      refs.delete(ref);
     },
   };
 }
@@ -185,7 +244,9 @@ async function init(base: string): Promise<PyodideLike> {
   if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== 'function')
     throw new Error('This browser cannot run on-device OCR (needs Chrome or Edge 137+).');
   // Threads need cross-origin isolation (added by our service worker); never more threads than cores.
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
+  ort.env.wasm.numThreads = self.crossOriginIsolated
+    ? Math.max(1, opts.threads ?? Math.min(4, navigator.hardwareConcurrency || 1))
+    : 1;
   console.info(`[ocr] crossOriginIsolated=${self.crossOriginIsolated}, threads=${ort.env.wasm.numThreads}`);
   setupBridge();
 
@@ -208,19 +269,21 @@ async function init(base: string): Promise<PyodideLike> {
     if (f.path.startsWith('models/') || f.path.endsWith('.zip') || f.path.endsWith('.py')) fileBuffers.set(f.path, buf);
   }
   await pruneOldModels(manifest);
+  const A = manifest.assets ?? '';
+  await pruneOldAssets(A);
 
   // 2. Start Python + load packages (from cache now) + homr.
   progress({ stage: 'start', detail: 'Starting Python' });
-  const { loadPyodide } = await import(/* @vite-ignore */ `${base}omr/pyodide/pyodide.mjs`);
-  const py: PyodideLike = await loadPyodide({ indexURL: `${base}omr/pyodide/` });
+  const { loadPyodide } = await import(/* @vite-ignore */ `${base}omr/${A}pyodide/pyodide.mjs`);
+  const py: PyodideLike = await loadPyodide({ indexURL: `${base}omr/${A}pyodide/` });
   progress({ stage: 'start', detail: 'Loading image libraries' });
   await py.loadPackage(['numpy', 'opencv-python', 'pillow', 'typing-extensions']);
   progress({ stage: 'start', detail: 'Loading OCR code' });
-  py.unpackArchive(fileBuffers.get('homr.zip')!, 'zip', { extractDir: '/lib/py' });
+  py.unpackArchive(fileBuffers.get(`${A}homr.zip`)!, 'zip', { extractDir: '/lib/py' });
   py.FS.mkdirTree('/lib/py/onnxruntime');
-  py.FS.writeFile('/lib/py/onnxruntime/__init__.py', new TextDecoder().decode(fileBuffers.get('ort_shim.py')!));
-  py.FS.writeFile('/lib/py/driver.py', new TextDecoder().decode(fileBuffers.get('driver.py')!));
-  for (const k of ['homr.zip', 'ort_shim.py', 'driver.py']) fileBuffers.delete(k);
+  py.FS.writeFile('/lib/py/onnxruntime/__init__.py', new TextDecoder().decode(fileBuffers.get(`${A}ort_shim.py`)!));
+  py.FS.writeFile('/lib/py/driver.py', new TextDecoder().decode(fileBuffers.get(`${A}driver.py`)!));
+  for (const k of ['homr.zip', 'ort_shim.py', 'driver.py']) fileBuffers.delete(A + k);
   // Modules homr imports but does not need in the browser (title OCR, PDF rendering, downloads).
   for (const m of ['rapidocr', 'pypdfium2', 'requests']) {
     py.FS.mkdirTree(`/lib/py/${m}`);
@@ -231,6 +294,19 @@ async function init(base: string): Promise<PyodideLike> {
   await py.runPythonAsync('import sys; sys.path.insert(0, "/lib/py"); import driver');
   progress({ stage: 'ready' });
   return py;
+}
+
+/** Drop cached files of older engine versions (omr/v-<old>/…). */
+async function pruneOldAssets(current: string) {
+  if (!current) return;
+  try {
+    const cache = await caches.open(RUNTIME_CACHE);
+    for (const req of await cache.keys())
+      if (/\/omr\/v-[0-9a-f]+\//.test(req.url) && !req.url.includes(`/omr/${current}`)) await cache.delete(req);
+      else if (!/\/omr\/v-/.test(req.url)) await cache.delete(req); // unversioned files from before versioning
+  } catch {
+    /* ignore */
+  }
 }
 
 async function pruneOldModels(manifest: OmrManifest) {
@@ -250,6 +326,7 @@ const isOrtThread = self.name?.startsWith('em-pthread');
 if (!isOrtThread) self.onmessage = async (ev: MessageEvent<InMsg>) => {
   const msg = ev.data;
   folder = msg.folder ?? null;
+  opts = msg.opts ?? {};
   try {
     ready ??= init(msg.base);
     const py = await ready.catch((e) => {
@@ -265,12 +342,22 @@ if (!isOrtThread) self.onmessage = async (ev: MessageEvent<InMsg>) => {
       paths.push(path);
     });
     py.globals.set('omr_paths', py.toPy(paths));
+    stats = {};
+    const tStart = performance.now();
     await py.runPythonAsync('omr_result = driver.recognize(list(omr_paths))');
+    const totalMs = performance.now() - tStart;
     const res = py.globals.get('omr_result');
     const [xml, skipped] = res.toJs() as [string, number[]];
     res.destroy?.();
     for (const p of paths) py.FS.unlink(p);
-    post({ type: 'done', id: msg.id, xml, skipped: Array.from(skipped) });
+    refs.clear();
+    post({
+      type: 'done',
+      id: msg.id,
+      xml,
+      skipped: Array.from(skipped),
+      diagnostics: { totalMs, stats, threads: ort.env.wasm.numThreads, isolated: self.crossOriginIsolated, lazy: opts.lazy !== false },
+    });
   } catch (e) {
     post({ type: 'error', id: (msg as { id?: number }).id, message: (e as Error).message ?? String(e) });
   }
