@@ -1,4 +1,4 @@
-import { db, type ScoreRecord } from './db';
+import { db, type ScorePrefs, type ScoreRecord } from './db';
 import { findImporter } from '../importers';
 
 export type AddOutcome =
@@ -61,6 +61,10 @@ export function getScore(id: string): Promise<ScoreRecord | undefined> {
 
 export function deleteScore(id: string): Promise<void> {
   return db.scores.delete(id);
+}
+
+export async function savePrefs(id: string, prefs: ScorePrefs): Promise<void> {
+  await db.scores.update(id, { prefs });
 }
 
 export function touchScore(id: string): Promise<number> {

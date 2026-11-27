@@ -1,58 +1,313 @@
 import * as alphaTab from '@coderline/alphatab';
-import { getScore, touchScore } from '../library/library';
-import { h } from './dom';
+import { getScore, savePrefs, touchScore } from '../library/library';
+import type { ScorePrefs } from '../library/db';
+import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
+import { h, toast } from './dom';
 
-/**
- * Score view. Phase 2 only renders the score (page layout, no playback).
- * Display modes, playback, mixer and settings come in phases 3–6.
- */
+const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+
+function fmtTime(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function step<T>(list: T[], cur: T, dir: number): T {
+  let i = list.indexOf(cur);
+  if (i < 0) i = list.findIndex((v) => v >= cur);
+  if (i < 0) i = list.length - 1;
+  return list[Math.max(0, Math.min(list.length - 1, i + dir))];
+}
+
+/** iOS: use the "playback" audio session so the silent switch doesn't mute Web Audio. */
+function preferPlaybackAudioSession() {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  try {
+    if (nav.audioSession) nav.audioSession.type = 'playback';
+  } catch {
+    /* unsupported */
+  }
+}
+
 export function renderScore(root: HTMLElement, id: string): () => void {
   let api: alphaTab.AlphaTabApi | null = null;
+  let score: alphaTab.model.Score | null = null;
   let disposed = false;
+  let prefs: ScorePrefs = {};
+  let key: KeyInfo = { fifths: 0, minor: false };
+  let seeking = false;
+  const originalKeys = new WeakMap<object, number>();
 
+  // ---------- elements ----------
   const title = h('h1', { class: 'score-heading' }, 'Loading…');
+  const menuBtn = h('button', { class: 'icon-btn light', 'aria-label': 'Score settings', 'aria-expanded': 'false' }, '⚙');
   const status = h('div', { class: 'status' }, 'Loading score…');
   const surface = h('div', { class: 'at-surface' });
   const viewport = h('div', { class: 'score-viewport' }, surface);
 
+  const playBtn = h('button', { class: 'play-btn', 'aria-label': 'Play', disabled: true }, '▶');
+  const stopBtn = h('button', { class: 'icon-btn', 'aria-label': 'Stop', disabled: true }, '■');
+  const timeEl = h('span', { class: 'time' }, '0:00 / 0:00');
+  const seekBar = h('input', { type: 'range', class: 'seek', min: '0', max: '1', value: '0', step: '1', 'aria-label': 'Position', disabled: true });
+  const loadInfo = h('span', { class: 'load-info faint' }, 'Loading sounds…');
+  const transport = h('footer', { class: 'transport' }, stopBtn, playBtn, h('div', { class: 'transport-mid' }, seekBar, h('div', { class: 'transport-row' }, timeEl, loadInfo)));
+
+  // Settings sheet
+  const layoutPage = h('button', { class: 'seg', 'data-v': 'page' }, 'Page');
+  const layoutHoriz = h('button', { class: 'seg', 'data-v': 'horizontal' }, 'Horizontal');
+  const zoomOut = h('button', { class: 'icon-btn', 'aria-label': 'Zoom out' }, '−');
+  const zoomIn = h('button', { class: 'icon-btn', 'aria-label': 'Zoom in' }, '+');
+  const zoomVal = h('span', { class: 'val' }, '100%');
+  const trackSelect = h('select', { class: 'select', 'aria-label': 'Tracks shown' });
+  const trDown = h('button', { class: 'icon-btn', 'aria-label': 'Transpose down' }, '−');
+  const trUp = h('button', { class: 'icon-btn', 'aria-label': 'Transpose up' }, '+');
+  const trVal = h('span', { class: 'val' }, 'Original key');
+  const trKey = h('div', { class: 'hint faint' }, '');
+  const trReset = h('button', { class: 'link-btn' }, 'Reset');
+  const spDown = h('button', { class: 'icon-btn', 'aria-label': 'Slower' }, '−');
+  const spUp = h('button', { class: 'icon-btn', 'aria-label': 'Faster' }, '+');
+  const spVal = h('span', { class: 'val' }, '100%');
+
+  const row = (label: string, ...ctrl: (Node | null)[]) =>
+    h('div', { class: 'sheet-row' }, h('div', { class: 'sheet-label' }, label), h('div', { class: 'sheet-ctrl' }, ...ctrl));
+
+  const sheet = h(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-label': 'Score settings', hidden: true },
+    h('div', { class: 'sheet-handle' }),
+    row('View', h('div', { class: 'segmented' }, layoutPage, layoutHoriz)),
+    row('Zoom', zoomOut, zoomVal, zoomIn),
+    row('Show', trackSelect),
+    row('Transpose', trDown, trVal, trUp, trReset),
+    trKey,
+    row('Speed', spDown, spVal, spUp),
+  );
+  const scrim = h('div', { class: 'scrim', hidden: true });
+
   root.replaceChildren(
-    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title),
+    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, menuBtn),
     h('main', { class: 'score-page' }, status, viewport),
+    transport,
+    scrim,
+    sheet,
   );
 
+  // ---------- settings sheet ----------
+  const openSheet = (open: boolean) => {
+    sheet.hidden = !open;
+    scrim.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', String(open));
+  };
+  menuBtn.addEventListener('click', () => openSheet(sheet.hidden !== false));
+  scrim.addEventListener('click', () => openSheet(false));
+
+  const persist = () => void savePrefs(id, prefs);
+
+  function syncSheet() {
+    layoutPage.classList.toggle('on', (prefs.layout ?? 'page') === 'page');
+    layoutHoriz.classList.toggle('on', prefs.layout === 'horizontal');
+    zoomVal.textContent = `${Math.round((prefs.zoom ?? 1) * 100)}%`;
+    trackSelect.value = String(prefs.trackView ?? 'all');
+    const t = prefs.transpose ?? 0;
+    trVal.textContent = formatSemitones(t);
+    trKey.textContent = t === 0 ? `Key: ${keyName(key)}` : `Key: ${keyName(key)} → ${keyName(key, t)}`;
+    trReset.hidden = t === 0;
+    spVal.textContent = `${Math.round((prefs.speed ?? 1) * 100)}%`;
+  }
+
+  function rerender() {
+    if (!api) return;
+    api.updateSettings();
+    api.render();
+  }
+
+  function applyLayout(v: 'page' | 'horizontal') {
+    prefs.layout = v;
+    if (api) {
+      api.settings.display.layoutMode = v === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+      viewport.classList.toggle('horizontal', v === 'horizontal');
+      viewport.scrollTo(0, 0);
+      rerender();
+    }
+    persist();
+    syncSheet();
+  }
+  layoutPage.addEventListener('click', () => applyLayout('page'));
+  layoutHoriz.addEventListener('click', () => applyLayout('horizontal'));
+
+  function applyZoom(z: number) {
+    prefs.zoom = z;
+    if (api) {
+      api.settings.display.scale = z;
+      rerender();
+    }
+    persist();
+    syncSheet();
+  }
+  zoomOut.addEventListener('click', () => applyZoom(step(ZOOMS, prefs.zoom ?? 1, -1)));
+  zoomIn.addEventListener('click', () => applyZoom(step(ZOOMS, prefs.zoom ?? 1, +1)));
+
+  function applyTrackView() {
+    if (!api || !score) return;
+    const v = prefs.trackView ?? 'all';
+    const tracks = v === 'all' ? score.tracks : [score.tracks[v] ?? score.tracks[0]];
+    api.renderTracks(tracks); // playback still includes all tracks
+  }
+  trackSelect.addEventListener('change', () => {
+    prefs.trackView = trackSelect.value === 'all' ? 'all' : Number(trackSelect.value);
+    applyTrackView();
+    persist();
+  });
+
+  function applyTranspose(t: number, initial = false) {
+    prefs.transpose = Math.max(-12, Math.min(12, t));
+    if (api && score) {
+      const t = prefs.transpose ?? 0;
+      api.settings.notation.transpositionPitches = score.tracks.map(() => t);
+      // alphaTab shifts the notes but not the key signatures; do that ourselves.
+      for (const tr of score.tracks)
+        for (const st of tr.staves)
+          for (const bar of st.bars) {
+            let orig = originalKeys.get(bar);
+            if (orig === undefined) originalKeys.set(bar, (orig = Number(bar.keySignature)));
+            bar.keySignature = transposeFifths(orig, t) as unknown as alphaTab.model.KeySignature;
+          }
+      if (!initial) {
+        api.updateSettings();
+        api.render();
+        if (api.isReadyForPlayback) api.loadMidiForScore(); // regenerate MIDI at the new pitch
+      }
+    }
+    if (!initial) persist();
+    syncSheet();
+  }
+  trDown.addEventListener('click', () => applyTranspose((prefs.transpose ?? 0) - 1));
+  trUp.addEventListener('click', () => applyTranspose((prefs.transpose ?? 0) + 1));
+  trReset.addEventListener('click', () => applyTranspose(0));
+
+  function applySpeed(s: number) {
+    prefs.speed = s;
+    if (api) api.playbackSpeed = s;
+    persist();
+    syncSheet();
+  }
+  spDown.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, -1)));
+  spUp.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, +1)));
+
+  // ---------- transport ----------
+  playBtn.addEventListener('click', () => {
+    preferPlaybackAudioSession();
+    api?.playPause();
+  });
+  stopBtn.addEventListener('click', () => api?.stop());
+  seekBar.addEventListener('input', () => {
+    seeking = true;
+  });
+  seekBar.addEventListener('change', () => {
+    if (api) api.tickPosition = Number(seekBar.value);
+    seeking = false;
+  });
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code !== 'Space' || (e.target as HTMLElement)?.closest('input, select, textarea, button')) return;
+    e.preventDefault();
+    playBtn.click();
+  };
+  window.addEventListener('keydown', onKey);
+  const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && openSheet(false);
+  window.addEventListener('keydown', onEsc);
+
+  // ---------- load ----------
   void (async () => {
     const rec = await getScore(id);
     if (disposed) return;
     if (!rec) {
       title.textContent = 'Not found';
       status.textContent = 'This score is no longer in your library.';
+      transport.hidden = true;
+      menuBtn.hidden = true;
       return;
     }
     title.textContent = rec.title;
     document.title = `${rec.title} · Sheet Music Player`;
+    prefs = { ...(rec.prefs ?? {}) };
+    if (prefs.zoom === undefined) prefs.zoom = window.innerWidth < 600 ? 0.8 : 1;
+    viewport.classList.toggle('horizontal', prefs.layout === 'horizontal');
     void touchScore(id);
 
     api = new alphaTab.AlphaTabApi(surface, {
       core: { fontDirectory: new URL('font/', document.baseURI).href },
-      display: { layoutMode: alphaTab.LayoutMode.Page, scale: window.innerWidth < 600 ? 0.8 : 1 },
-      player: { playerMode: alphaTab.PlayerMode.Disabled, scrollElement: viewport },
+      display: {
+        layoutMode: prefs.layout === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page,
+        scale: prefs.zoom,
+      },
+      player: {
+        playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+        soundFont: new URL('soundfont/sonivox.sf2', document.baseURI).href,
+        scrollElement: viewport,
+        scrollMode: alphaTab.ScrollMode.Continuous,
+        enableCursor: true,
+        enableAnimatedBeatCursor: true,
+        enableElementHighlighting: true,
+        enableUserInteraction: true, // tap a note/bar to seek
+        scrollOffsetY: -40,
+      },
     });
-    api.error.on((e) => {
-      status.textContent = `Could not display score: ${(e as Error).message ?? e}`;
+    const a = api;
+    a.playbackSpeed = prefs.speed ?? 1;
+
+    a.error.on((e) => {
+      status.textContent = `Error: ${(e as Error).message ?? e}`;
       status.hidden = false;
     });
-    api.renderFinished.on(() => {
+    a.renderFinished.on(() => {
       status.hidden = true;
     });
-    api.scoreLoaded.on((score) => {
-      // Render all tracks together.
-      api?.renderTracks(score.tracks);
+    a.scoreLoaded.on((s) => {
+      score = s;
+      const bar = s.tracks[0]?.staves[0]?.bars[0];
+      if (bar) key = { fifths: Number(bar.keySignature), minor: Number(bar.keySignatureType) === 1 };
+      trackSelect.replaceChildren(
+        h('option', { value: 'all' }, `All tracks (${s.tracks.length})`),
+        ...s.tracks.map((t, i) => h('option', { value: String(i) }, t.name?.trim() || `Track ${i + 1}`)),
+      );
+      if (typeof prefs.trackView === 'number' && prefs.trackView >= s.tracks.length) prefs.trackView = 'all';
+      applyTranspose(prefs.transpose ?? 0, true);
+      a.updateSettings();
+      syncSheet();
+      applyTrackView();
     });
-    api.load(new Uint8Array(rec.data));
-  })();
+    a.soundFontLoad.on((e) => {
+      if (e.total > 0) loadInfo.textContent = `Loading sounds ${Math.round((e.loaded / e.total) * 100)}%`;
+    });
+    a.playerReady.on(() => {
+      loadInfo.textContent = '';
+      playBtn.disabled = false;
+      stopBtn.disabled = false;
+      seekBar.disabled = false;
+    });
+    a.playerStateChanged.on((e) => {
+      const playing = e.state === alphaTab.synth.PlayerState.Playing;
+      playBtn.textContent = playing ? '❚❚' : '▶';
+      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      playBtn.classList.toggle('playing', playing);
+    });
+    a.playerPositionChanged.on((e) => {
+      timeEl.textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`;
+      if (!seeking) {
+        seekBar.max = String(Math.max(1, e.endTick));
+        seekBar.value = String(e.currentTick);
+      }
+    });
+
+    a.load(new Uint8Array(rec.data));
+    syncSheet();
+  })().catch((e) => toast(`Could not open score: ${(e as Error).message}`));
 
   return () => {
     disposed = true;
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', onEsc);
     api?.destroy();
     api = null;
     document.title = 'Sheet Music Player';

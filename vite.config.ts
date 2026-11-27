@@ -31,7 +31,7 @@ export default defineConfig({
       },
       workbox: {
         // App shell, music font and SoundFont are cached so the app works offline.
-        globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,sf3,musicxml}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,musicxml}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),

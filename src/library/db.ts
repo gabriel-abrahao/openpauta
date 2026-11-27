@@ -4,6 +4,11 @@ export type ScoreStatus = 'ok' | 'needs-review';
 
 export interface ScorePrefs {
   layout?: 'page' | 'horizontal';
+  zoom?: number;
+  /** 'all' or index of the single displayed track. */
+  trackView?: 'all' | number;
+  /** Semitones, applied to all tracks (display + playback). */
+  transpose?: number;
   speed?: number;
   muted?: number[];
   solo?: number[];
