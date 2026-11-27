@@ -12,6 +12,8 @@ export interface ScorePrefs {
   speed?: number;
   muted?: number[];
   solo?: number[];
+  metronome?: boolean;
+  countIn?: boolean;
 }
 
 export interface ScoreRecord {

@@ -50,7 +50,25 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   const timeEl = h('span', { class: 'time' }, '0:00 / 0:00');
   const seekBar = h('input', { type: 'range', class: 'seek', min: '0', max: '1', value: '0', step: '1', 'aria-label': 'Position', disabled: true });
   const loadInfo = h('span', { class: 'load-info faint' }, 'Loading sounds…');
-  const transport = h('footer', { class: 'transport' }, stopBtn, playBtn, h('div', { class: 'transport-mid' }, seekBar, h('div', { class: 'transport-row' }, timeEl, loadInfo)));
+  const mixerBtn = h('button', { class: 'icon-btn mixer-btn', 'aria-label': 'Tracks (mute/solo)', 'aria-expanded': 'false' }, '🎚');
+  const transport = h(
+    'footer',
+    { class: 'transport' },
+    stopBtn,
+    playBtn,
+    h('div', { class: 'transport-mid' }, seekBar, h('div', { class: 'transport-row' }, timeEl, loadInfo)),
+    mixerBtn,
+  );
+  const mixerList = h('ul', { class: 'mixer' });
+  const mixerSheet = h(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-label': 'Tracks', hidden: true },
+    h('div', { class: 'sheet-handle' }),
+    h('div', { class: 'sheet-title' }, 'Tracks'),
+    mixerList,
+  );
+  const metroToggle = h('input', { type: 'checkbox', class: 'switch', 'aria-label': 'Metronome' });
+  const countInToggle = h('input', { type: 'checkbox', class: 'switch', 'aria-label': 'Count-in' });
 
   // Settings sheet
   const layoutPage = h('button', { class: 'seg', 'data-v': 'page' }, 'Page');
@@ -81,6 +99,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     row('Transpose', trDown, trVal, trUp, trReset),
     trKey,
     row('Speed', spDown, spVal, spUp),
+    row('Metronome', metroToggle),
+    row('Count-in', countInToggle),
   );
   const scrim = h('div', { class: 'scrim', hidden: true });
 
@@ -90,18 +110,109 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     transport,
     scrim,
     sheet,
+    mixerSheet,
   );
 
-  // ---------- settings sheet ----------
-  const openSheet = (open: boolean) => {
-    sheet.hidden = !open;
-    scrim.hidden = !open;
-    menuBtn.setAttribute('aria-expanded', String(open));
+  // ---------- sheets ----------
+  const openSheet = (which: HTMLElement | null) => {
+    sheet.hidden = which !== sheet;
+    mixerSheet.hidden = which !== mixerSheet;
+    scrim.hidden = !which;
+    menuBtn.setAttribute('aria-expanded', String(which === sheet));
+    mixerBtn.setAttribute('aria-expanded', String(which === mixerSheet));
   };
-  menuBtn.addEventListener('click', () => openSheet(sheet.hidden !== false));
-  scrim.addEventListener('click', () => openSheet(false));
+  menuBtn.addEventListener('click', () => openSheet(sheet.hidden !== false ? sheet : null));
+  mixerBtn.addEventListener('click', () => openSheet(mixerSheet.hidden !== false ? mixerSheet : null));
+  scrim.addEventListener('click', () => openSheet(null));
 
   const persist = () => void savePrefs(id, prefs);
+
+  // ---------- mixer (mute / solo) ----------
+  function applyMixer() {
+    if (!api || !score) return;
+    const muted = new Set(prefs.muted ?? []);
+    const solo = new Set(prefs.solo ?? []);
+    for (const t of score.tracks) {
+      api.changeTrackMute([t], muted.has(t.index));
+      api.changeTrackSolo([t], solo.has(t.index));
+    }
+  }
+
+  function drawMixer() {
+    if (!score) return;
+    const muted = new Set(prefs.muted ?? []);
+    const solo = new Set(prefs.solo ?? []);
+    const anySolo = solo.size > 0;
+    const rows: Node[] = score.tracks.map((t) => {
+        const i = t.index;
+        const audible = anySolo ? solo.has(i) : !muted.has(i);
+        const toggle = (set: 'muted' | 'solo', label: string, on: boolean, cls: string) =>
+          h(
+            'button',
+            {
+              class: `ms-btn ${cls}${on ? ' on' : ''}`,
+              'aria-pressed': String(on),
+              'aria-label': `${label} ${t.name || `Track ${i + 1}`}`,
+              onclick: () => {
+                const s = new Set(prefs[set] ?? []);
+                if (s.has(i)) s.delete(i);
+                else s.add(i);
+                prefs[set] = [...s].sort((a, b) => a - b);
+                applyMixer();
+                drawMixer();
+                persist();
+              },
+            },
+            label[0],
+          );
+        return h(
+          'li',
+          { class: audible ? 'mixer-row' : 'mixer-row silent' },
+          h('span', { class: 'mixer-name' }, t.name?.trim() || `Track ${i + 1}`),
+          toggle('muted', 'Mute', muted.has(i), 'mute'),
+          toggle('solo', 'Solo', solo.has(i), 'solo'),
+        );
+      });
+    const resetRow =
+      prefs.muted?.length || prefs.solo?.length
+        ? h(
+            'li',
+            { class: 'mixer-reset' },
+            h(
+              'button',
+              {
+                class: 'link-btn',
+                onclick: () => {
+                  prefs.muted = [];
+                  prefs.solo = [];
+                  applyMixer();
+                  drawMixer();
+                  persist();
+                },
+              },
+              'Reset all',
+            ),
+          )
+        : null;
+    mixerList.replaceChildren(...rows, ...(resetRow ? [resetRow] : []));
+  }
+
+  // ---------- metronome / count-in ----------
+  function applyClicks() {
+    if (!api) return;
+    api.metronomeVolume = prefs.metronome ? 1 : 0;
+    api.countInVolume = prefs.countIn ? 1 : 0;
+  }
+  metroToggle.addEventListener('change', () => {
+    prefs.metronome = metroToggle.checked;
+    applyClicks();
+    persist();
+  });
+  countInToggle.addEventListener('change', () => {
+    prefs.countIn = countInToggle.checked;
+    applyClicks();
+    persist();
+  });
 
   function syncSheet() {
     layoutPage.classList.toggle('on', (prefs.layout ?? 'page') === 'page');
@@ -113,6 +224,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     trKey.textContent = t === 0 ? `Key: ${keyName(key)}` : `Key: ${keyName(key)} → ${keyName(key, t)}`;
     trReset.hidden = t === 0;
     spVal.textContent = `${Math.round((prefs.speed ?? 1) * 100)}%`;
+    metroToggle.checked = !!prefs.metronome;
+    countInToggle.checked = !!prefs.countIn;
   }
 
   function rerender() {
@@ -214,7 +327,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     playBtn.click();
   };
   window.addEventListener('keydown', onKey);
-  const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && openSheet(false);
+  const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && openSheet(null);
   window.addEventListener('keydown', onEsc);
 
   // ---------- load ----------
@@ -276,6 +389,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       a.updateSettings();
       syncSheet();
       applyTrackView();
+      applyMixer();
+      drawMixer();
     });
     a.soundFontLoad.on((e) => {
       if (e.total > 0) loadInfo.textContent = `Loading sounds ${Math.round((e.loaded / e.total) * 100)}%`;
@@ -285,6 +400,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       playBtn.disabled = false;
       stopBtn.disabled = false;
       seekBar.disabled = false;
+      applyMixer();
+      applyClicks();
     });
     a.playerStateChanged.on((e) => {
       const playing = e.state === alphaTab.synth.PlayerState.Playing;
