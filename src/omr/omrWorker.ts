@@ -147,7 +147,12 @@ function setupBridge() {
       if (!s) {
         const buf = fileBuffers.get(`models/${key}`);
         if (!buf) throw new Error(`Model not loaded: ${key}`);
-        s = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+        s = await ort.InferenceSession.create(buf, {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all',
+          // int8-weight models: keep fp32 compute (folding DequantizeLinear), never slow int8 kernels
+          extra: { session: { disable_quant_qdq: '1' } },
+        });
         fileBuffers.delete(`models/${key}`); // the session has its own copy
         sessions.set(key, s);
       }
@@ -179,7 +184,9 @@ function setupBridge() {
 async function init(base: string): Promise<PyodideLike> {
   if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== 'function')
     throw new Error('This browser cannot run on-device OCR (needs Chrome or Edge 137+).');
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  // Threads need cross-origin isolation (added by our service worker); never more threads than cores.
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
+  console.info(`[ocr] crossOriginIsolated=${self.crossOriginIsolated}, threads=${ort.env.wasm.numThreads}`);
   setupBridge();
 
   // 1. Download (or read from cache) every file, with byte-level progress.
@@ -236,7 +243,11 @@ async function pruneOldModels(manifest: OmrManifest) {
   }
 }
 
-self.onmessage = async (ev: MessageEvent<InMsg>) => {
+// With cross-origin isolation, onnxruntime starts helper threads by loading this same script
+// again (named "em-pthread…"). Those must be left to onnxruntime's own message handling.
+const isOrtThread = self.name?.startsWith('em-pthread');
+
+if (!isOrtThread) self.onmessage = async (ev: MessageEvent<InMsg>) => {
   const msg = ev.data;
   folder = msg.folder ?? null;
   try {

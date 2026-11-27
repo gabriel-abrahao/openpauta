@@ -6,7 +6,8 @@
  */
 import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { addPlugins, cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import type { WorkboxPlugin } from 'workbox-core/types';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { SHARE_CACHE, sharedFileUrl, sharedIndexUrl, type SharedIndex } from './share/protocol';
@@ -17,18 +18,37 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<string | {
 self.skipWaiting();
 clientsClaim();
 
+/**
+ * Cross-origin isolation (COOP/COEP) so on-device OCR can use several CPU threads
+ * (SharedArrayBuffer). GitHub Pages can't send these headers, so the service worker
+ * adds them to everything it serves. All app resources are same-origin, so
+ * "require-corp" blocks nothing. Takes effect from the second page load.
+ */
+function withIsolation(res: Response): Response {
+  if (res.type === 'opaque' || res.type === 'opaqueredirect' || res.status === 0) return res;
+  const headers = new Headers(res.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+const isolation: WorkboxPlugin = {
+  cachedResponseWillBeUsed: async ({ cachedResponse }) => (cachedResponse ? withIsolation(cachedResponse) : cachedResponse),
+  fetchDidSucceed: async ({ response }) => withIsolation(response),
+};
+addPlugins([isolation]);
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
 // Pyodide, wheels, homr code (models are cached by the OCR worker itself).
 registerRoute(
   ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/'),
-  new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 })] }),
+  new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 }), isolation] }),
 );
 // onnxruntime-web WASM (15 MB), only needed for OCR.
 registerRoute(
   ({ url }) => url.pathname.endsWith('.wasm'),
-  new CacheFirst({ cacheName: 'smp-wasm', plugins: [new ExpirationPlugin({ maxEntries: 5 })] }),
+  new CacheFirst({ cacheName: 'smp-wasm', plugins: [new ExpirationPlugin({ maxEntries: 5 }), isolation] }),
 );
 
 // ---- Share target ----
