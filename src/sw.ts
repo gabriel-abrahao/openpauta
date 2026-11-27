@@ -1,0 +1,66 @@
+/// <reference lib="webworker" />
+/**
+ * Service worker (built by vite-plugin-pwa, strategy "injectManifest").
+ * - Precaches the app shell (offline), runtime-caches the on-device OCR engine.
+ * - Receives files shared from Android's share sheet (Web Share Target, POST ./share-target).
+ */
+import { clientsClaim } from 'workbox-core';
+import { ExpirationPlugin } from 'workbox-expiration';
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { registerRoute } from 'workbox-routing';
+import { CacheFirst } from 'workbox-strategies';
+import { SHARE_CACHE, sharedFileUrl, sharedIndexUrl, type SharedIndex } from './share/protocol';
+
+declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<string | { url: string; revision: string | null }> };
+
+// autoUpdate: activate new versions right away.
+self.skipWaiting();
+clientsClaim();
+
+precacheAndRoute(self.__WB_MANIFEST);
+cleanupOutdatedCaches();
+
+// Pyodide, wheels, homr code (models are cached by the OCR worker itself).
+registerRoute(
+  ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/'),
+  new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 })] }),
+);
+// onnxruntime-web WASM (15 MB), only needed for OCR.
+registerRoute(
+  ({ url }) => url.pathname.endsWith('.wasm'),
+  new CacheFirst({ cacheName: 'smp-wasm', plugins: [new ExpirationPlugin({ maxEntries: 5 })] }),
+);
+
+// ---- Share target ----
+async function receiveShare(request: Request): Promise<Response> {
+  const scope = self.registration.scope;
+  let id = 'none';
+  try {
+    const form = await request.formData();
+    const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.length) {
+      id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+      const cache = await caches.open(SHARE_CACHE);
+      const index: SharedIndex = { id, at: Date.now(), files: [] };
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        await cache.put(
+          sharedFileUrl(scope, id, i),
+          new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream' } }),
+        );
+        index.files.push({ name: f.name || `shared-${i + 1}`, type: f.type });
+      }
+      await cache.put(sharedIndexUrl(scope, id), new Response(JSON.stringify(index), { headers: { 'Content-Type': 'application/json' } }));
+    }
+  } catch {
+    id = 'error';
+  }
+  return Response.redirect(new URL(`./#/?shared=${id}`, scope).href, 303);
+}
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method === 'POST' && url.pathname.endsWith('/share-target')) {
+    event.respondWith(receiveShare(event.request));
+  }
+});
