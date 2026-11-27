@@ -1,7 +1,8 @@
 import './style.css';
 import { renderLibrary } from './ui/libraryView';
 import { renderScore } from './ui/scoreView';
-import { requestPersistence } from './library/library';
+import { requestPersistentStorage } from './storage/persistence';
+import { syncFolder } from './storage/folder';
 import { setupPwa } from './pwa';
 
 const root = document.getElementById('app')!;
@@ -18,5 +19,8 @@ function route() {
 
 window.addEventListener('hashchange', route);
 route();
-void requestPersistence();
+// Keep the library and OCR engine safe from automatic cleanup (decided by the browser).
+void requestPersistentStorage();
+// If a storage folder is connected (and still permitted), merge it with the browser copy.
+void syncFolder().then((r) => r.restored && window.dispatchEvent(new Event('library-changed'))).catch(() => {});
 setupPwa();

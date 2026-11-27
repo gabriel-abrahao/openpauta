@@ -24,6 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # On-device OCR engine (homr + models + Python runtime) -> public/omr/, loaded only when OCR is used
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install homr onnxruntime && homr --init
+      - run: python scripts/prepare-omr-assets.py
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

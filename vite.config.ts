@@ -33,6 +33,22 @@ export default defineConfig({
         // App shell, music font and SoundFont are cached so the app works offline.
         globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,musicxml}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // On-device OCR assets (~200 MB) are only fetched when OCR is first used.
+        globIgnores: ['omr/**'],
+        runtimeCaching: [
+          {
+            // Pyodide, wheels, onnxruntime-web, homr code. (Models are cached by the OCR worker itself.)
+            urlPattern: ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'smp-omr-runtime', expiration: { maxEntries: 50 } },
+          },
+          {
+            // onnxruntime-web WASM (15 MB), only needed for OCR
+            urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'smp-wasm', expiration: { maxEntries: 5 } },
+          },
+        ],
       },
     }),
   ],

@@ -9,7 +9,11 @@
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
-    "dexie": "^4.4.7"
+    "dexie": "^4.4.7",
+    "fflate": "^0.8.3",
+    "onnxruntime-web": "^1.31.1",
+    "pdfjs-dist": "^6.5.438",
+    "pyodide": "^314.0.8"
   },
   "devDependencies": {
     "@coderline/alphatab-vite": "^1.9.0",

@@ -19,5 +19,5 @@ export interface Importer {
   /** File extensions handled, lowercase with dot (used for the file picker). */
   extensions: string[];
   accepts(file: File): boolean;
-  import(file: File): Promise<ImportResult>;
+  import(file: File, onProgress?: (text: string, fraction?: number) => void): Promise<ImportResult>;
 }

@@ -4,6 +4,28 @@ import type { ScoreRecord } from '../library/db';
 import { h, toast } from './dom';
 import { getSettings, saveSettings } from '../settings';
 import { checkOmrServer } from '../importers/omr';
+import {
+  cancelLocalOcr,
+  canRunLocalOcr,
+  deleteLocalOcr,
+  getLocalOcrStatus,
+  hasMeasuredSpeed,
+  prepareLocalOcr,
+  secondsPerPage,
+} from '../omr/local';
+import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
+import { BACKUP_EXT, download, exportLibrary, importLibrary, isBackupFile } from '../storage/backup';
+import {
+  chooseFolder,
+  folderState,
+  folderSupported,
+  forgetFolder,
+  onFolderChange,
+  reconnectFolder,
+  scheduleFolderSync,
+  syncFolder,
+} from '../storage/folder';
+import { canInstall, isInstalled, onInstallChange, promptInstall, requestPersistentStorage, storageInfo } from '../storage/persistence';
 
 const SAMPLE_URL = new URL('samples/ode-to-joy.musicxml', document.baseURI).href;
 
@@ -30,7 +52,7 @@ export function renderLibrary(root: HTMLElement): () => void {
   const fileInput = h('input', {
     type: 'file',
     multiple: true,
-    accept: acceptedExtensions.join(','),
+    accept: [...acceptedExtensions, BACKUP_EXT].join(','),
     hidden: true,
   });
   const listEl = h('ul', { class: 'score-list' });
@@ -44,10 +66,24 @@ export function renderLibrary(root: HTMLElement): () => void {
 
   async function handleFiles(files: FileList | File[]) {
     if (!files.length) return;
-    const needsOcr = Array.from(files).some((f) => /\.(pdf|png|jpe?g|webp)$/i.test(f.name));
-    toast(needsOcr ? 'Recognizing sheet music… (about 15 s per page)' : 'Adding…', 120000);
-    const res = await addFiles(Array.from(files));
-    toast(summarize(res), 5000);
+    const all = Array.from(files);
+    // Library backups are restored, everything else is imported as a score.
+    for (const b of all.filter(isBackupFile)) {
+      try {
+        const r = await importLibrary(b);
+        toast(`Restored ${r.added} score${r.added === 1 ? '' : 's'}${r.skipped ? ` (${r.skipped} already here)` : ''}`, 5000);
+        scheduleFolderSync();
+      } catch (e) {
+        toast(`Could not restore "${b.name}": ${(e as Error).message}`, 6000);
+      }
+    }
+    const scores = all.filter((f) => !isBackupFile(f));
+    if (scores.length) {
+      const needsOcr = scores.some((f) => /\.(pdf|png|jpe?g|webp)$/i.test(f.name));
+      if (!needsOcr) toast('Adding…'); // OCR shows its own progress panel
+      const res = await addFiles(scores);
+      toast(summarize(res), 5000);
+    }
     await refresh();
   }
 
@@ -189,16 +225,78 @@ export function renderLibrary(root: HTMLElement): () => void {
   });
   urlInput.value = getSettings().omrServerUrl ?? '';
   const testResult = h('div', { class: 'hint faint', style: 'text-align:left' }, '');
+  const localStatus = h('div', { class: 'ocr-status' }, '');
+  const localActions = h('div', { class: 'sheet-ctrl', style: 'justify-content:flex-end;margin-top:6px' });
+
+  async function refreshLocalStatus() {
+    if (!canRunLocalOcr()) return;
+    const st = await getLocalOcrStatus();
+    localActions.replaceChildren();
+    if (!st.available) {
+      localStatus.textContent = 'Not available on this site.';
+      return;
+    }
+    const speed = `Recognition: ${fmtDuration(secondsPerPage())} per page${hasMeasuredSpeed() ? ' on this device' : ' (estimate)'}.`;
+    if (st.missingBytes === 0) {
+      localStatus.textContent = `✓ Downloaded (${fmtMB(st.totalBytes)}), works offline. ${speed}`;
+      localActions.append(
+        h(
+          'button',
+          {
+            class: 'btn',
+            onclick: async () => {
+              await deleteLocalOcr();
+              toast(`Removed OCR engine, freed ${fmtMB(st.totalBytes)}`);
+              void refreshLocalStatus();
+            },
+          },
+          `Remove (${fmtMB(st.totalBytes)})`,
+        ),
+      );
+    } else {
+      localStatus.textContent =
+        st.missingBytes < st.totalBytes
+          ? `Partly downloaded: ${fmtMB(st.missingBytes)} of ${fmtMB(st.totalBytes)} still needed. ${speed}`
+          : `Not downloaded yet (${fmtMB(st.totalBytes)}, one-time). ${speed}`;
+      localActions.append(
+        h(
+          'button',
+          {
+            class: 'btn',
+            onclick: async () => {
+              openSettings(false);
+              const panel = new OcrPanel('Downloading OCR engine', {
+                downloadBytes: st.missingBytes,
+                pages: 0,
+                secPerPage: 0,
+                onCancel: cancelLocalOcr,
+              });
+              try {
+                await prepareLocalOcr((p) => panel.update(p));
+                toast('OCR engine ready, also offline');
+              } catch (e) {
+                toast(`OCR engine: ${(e as Error).message}`);
+              } finally {
+                panel.close();
+                void refreshLocalStatus();
+              }
+            },
+          },
+          `Download now (${fmtMB(st.missingBytes)})`,
+        ),
+      );
+    }
+  }
   const scrim = h('div', { class: 'scrim', hidden: true });
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Settings', hidden: true },
     h('div', { class: 'sheet-handle' }),
-    h('div', { class: 'sheet-title' }, 'OCR server (for PDF / image import)'),
+    h('div', { class: 'sheet-title' }, 'OCR server (optional)'),
     h(
       'p',
       { class: 'faint', style: 'font-size:.85rem;margin:0 0 10px' },
-      'Run omr-server/server.py on your computer and enter its address. Leave empty to import MusicXML only.',
+      'Faster: run the desktop app or omr-server on a computer and enter its address. Leave empty to use on-device OCR.',
     ),
     urlInput,
     h(
@@ -233,10 +331,128 @@ export function renderLibrary(root: HTMLElement): () => void {
       ),
     ),
     testResult,
+    h('div', { class: 'sheet-title', style: 'margin-top:16px' }, 'On-device OCR'),
+    h(
+      'p',
+      { class: 'faint', style: 'font-size:.85rem;margin:0 0 6px' },
+      canRunLocalOcr()
+        ? 'Without a server, PDFs and photos are recognized on this device. Nothing is downloaded until you use it or press Download.'
+        : 'Not supported in this browser (needs Chrome or Edge 137+). Use an OCR server instead.',
+    ),
+    localStatus,
+    localActions,
   );
+  // ---------- Storage ----------
+  const storageStatus = h('div', { class: 'ocr-status' }, '');
+  const storageActions = h('div', { class: 'sheet-ctrl wrap', style: 'justify-content:flex-end;margin-top:6px' });
+  const folderStatus = h('div', { class: 'ocr-status' }, '');
+  const folderActions = h('div', { class: 'sheet-ctrl wrap', style: 'justify-content:flex-end;margin-top:6px' });
+  const backupInput = h('input', { type: 'file', accept: BACKUP_EXT, hidden: true });
+  backupInput.addEventListener('change', () => {
+    if (backupInput.files?.length) void handleFiles(backupInput.files);
+    backupInput.value = '';
+  });
+  const btn = (label: string, onclick: () => unknown, primary = false) =>
+    h('button', { class: primary ? 'btn primary' : 'btn', onclick: () => void onclick() }, label);
+
+  async function refreshStorage() {
+    const info = await storageInfo();
+    const used = info.usage ? `Using ${fmtMB(info.usage)}${info.quota ? ` of ${fmtMB(info.quota)} available` : ''}.` : '';
+    storageStatus.textContent =
+      info.persisted === true
+        ? `✓ Library and OCR engine are kept permanently in this browser (closing the site or restarting is fine). ${used}`
+        : info.persisted === false
+          ? `Kept in this browser across restarts, but the browser may clear it if the device runs low on space. ${used}`
+          : `Stored in this browser. ${used}`;
+    storageActions.replaceChildren();
+    if (info.persisted === false)
+      storageActions.append(
+        btn('Keep permanently', async () => {
+          const ok = await requestPersistentStorage();
+          toast(ok ? 'Storage is now permanent' : isInstalled() ? 'The browser declined; try again later' : 'The browser declined. Installing the app usually allows it.', 6000);
+          void refreshStorage();
+        }),
+      );
+    if (!isInstalled() && canInstall()) storageActions.append(btn('Install app', async () => { await promptInstall(); void refreshStorage(); }, true));
+
+    folderActions.replaceChildren();
+    if (!folderSupported()) {
+      folderStatus.textContent = 'Choosing a folder is not supported in this browser (works in Chrome/Edge on a computer). Use backups to keep a copy elsewhere.';
+    } else {
+      const fs = await folderState();
+      if (fs.state === 'none') {
+        folderStatus.textContent = 'Optionally also save the library (as normal files) and the OCR models in a folder you choose. It survives clearing browser data and can be synced or backed up.';
+        folderActions.append(btn('Choose folder…', async () => {
+          try {
+            const name = await chooseFolder();
+            toast(`Saving library to "${name}"`);
+            await refresh();
+          } catch (e) {
+            if ((e as Error).name !== 'AbortError') toast(`Folder: ${(e as Error).message}`);
+          }
+          void refreshStorage();
+        }));
+      } else {
+        folderStatus.textContent =
+          fs.state === 'granted'
+            ? `✓ Also saving to folder "${fs.name}" (library + OCR models).`
+            : `Folder "${fs.name}" needs your permission again to stay in sync.`;
+        if (fs.state === 'needs-permission') folderActions.append(btn('Reconnect', async () => { await reconnectFolder(); await refresh(); void refreshStorage(); }, true));
+        else folderActions.append(btn('Sync now', async () => { const r = await syncFolder(); toast(`Synced (${r.restored} restored, ${r.written} written)`); await refresh(); }));
+        folderActions.append(btn('Change…', async () => { try { await chooseFolder(); await refresh(); } catch { /* cancelled */ } void refreshStorage(); }));
+        folderActions.append(btn('Stop using folder', async () => { await forgetFolder(); toast('Folder disconnected (its files are kept)'); void refreshStorage(); }));
+      }
+    }
+  }
+
+  const storageSection = h(
+    'div',
+    {},
+    h('div', { class: 'sheet-title', style: 'margin-top:16px' }, 'Storage'),
+    storageStatus,
+    storageActions,
+    h('div', { class: 'sheet-title small', style: 'margin-top:10px' }, 'Storage folder'),
+    folderStatus,
+    folderActions,
+    h('div', { class: 'sheet-title small', style: 'margin-top:10px' }, 'Backup'),
+    h('div', { class: 'ocr-status faint' }, `Save the whole library as one file (${BACKUP_EXT}) wherever you like, or restore one. Works on every device.`),
+    h(
+      'div',
+      { class: 'sheet-ctrl wrap', style: 'justify-content:flex-end;margin-top:6px' },
+      btn('Export library', async () => {
+        const b = await exportLibrary();
+        download(b.blob, b.name);
+        toast(`Exported ${b.count} score${b.count === 1 ? '' : 's'}`);
+      }),
+      btn('Restore backup…', () => backupInput.click()),
+    ),
+    backupInput,
+  );
+  sheet.append(storageSection);
+
+  // Banner when the chosen folder needs permission again (browsers ask after a restart).
+  const banner = h('div', { class: 'banner', hidden: true });
+  async function refreshBanner() {
+    const fs = await folderState().catch(() => ({ state: 'none' as const, name: undefined }));
+    banner.hidden = fs.state !== 'needs-permission';
+    banner.replaceChildren(
+      h('span', {}, `Reconnect folder "${fs.name ?? ''}" to keep your library in sync.`),
+      btn('Reconnect', async () => { await reconnectFolder(); await refresh(); void refreshBanner(); }, true),
+    );
+  }
+  void refreshBanner();
+  const offFolder = onFolderChange(() => void refreshBanner());
+  const offInstall = onInstallChange(() => void refreshStorage());
+  const onLibChanged = () => void refresh();
+  window.addEventListener('library-changed', onLibChanged);
+
   const openSettings = (open: boolean) => {
     sheet.hidden = !open;
     scrim.hidden = !open;
+    if (open) {
+      void refreshLocalStatus();
+      void refreshStorage();
+    }
   };
   scrim.addEventListener('click', () => openSettings(false));
 
@@ -248,7 +464,7 @@ export function renderLibrary(root: HTMLElement): () => void {
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
     ),
-    h('main', { class: 'library' }, search, listEl),
+    h('main', { class: 'library' }, banner, search, listEl),
     fileInput,
     dropHint,
     scrim,
@@ -257,6 +473,9 @@ export function renderLibrary(root: HTMLElement): () => void {
   void refresh();
 
   return () => {
+    offFolder();
+    offInstall();
+    window.removeEventListener('library-changed', onLibChanged);
     window.removeEventListener('dragenter', onDragEnter);
     window.removeEventListener('dragleave', onDragLeave);
     window.removeEventListener('dragover', onDragOver);

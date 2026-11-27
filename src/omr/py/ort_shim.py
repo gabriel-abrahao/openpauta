@@ -1,0 +1,108 @@
+"""Minimal `onnxruntime` replacement for Pyodide: forwards homr's calls to onnxruntime-web (JS).
+
+Only the API surface homr uses is implemented: InferenceSession, io_binding, OrtValue.
+JS calls are async; pyodide.ffi.run_sync (JSPI) waits for them synchronously.
+"""
+import os
+
+import numpy as np
+from js import omrBridge  # provided by the page / worker
+from pyodide.ffi import run_sync, to_js
+
+_DTYPES = {"float32": np.float32, "float16": np.float16, "int64": np.int64, "int32": np.int32, "bool": np.bool_}
+
+
+def get_available_providers():
+    return ["CPUExecutionProvider"]
+
+
+def set_default_logger_severity(_level):
+    pass
+
+
+def preload_dlls(*_a, **_k):
+    pass
+
+
+class _Arg:
+    def __init__(self, name):
+        self.name = name
+
+
+class OrtValue:
+    def __init__(self, arr):
+        self._arr = np.ascontiguousarray(arr)
+
+    @staticmethod
+    def ortvalue_from_numpy(arr, *_device):
+        return OrtValue(arr)
+
+    def numpy(self):
+        return self._arr
+
+
+class IOBinding:
+    def __init__(self):
+        self.inputs = {}
+        self.output_names = []
+        self.outputs = []
+
+    def bind_cpu_input(self, name, arr):
+        self.inputs[name] = np.ascontiguousarray(arr)
+
+    def bind_ortvalue_input(self, name, value):
+        self.inputs[name] = value.numpy()
+
+    def bind_output(self, name, *_device):
+        if name not in self.output_names:
+            self.output_names.append(name)
+
+    def get_outputs(self):
+        return self.outputs
+
+    def clear_binding_inputs(self):
+        self.inputs = {}
+
+    def clear_binding_outputs(self):
+        self.output_names = []
+
+
+class InferenceSession:
+    def __init__(self, path, *_args, **_kwargs):
+        self.key = os.path.basename(str(path))
+        meta = run_sync(omrBridge.load(self.key)).to_py()
+        self._inputs = [_Arg(n) for n in meta["inputs"]]
+        self._outputs = [_Arg(n) for n in meta["outputs"]]
+
+    def get_inputs(self):
+        return self._inputs
+
+    def get_outputs(self):
+        return self._outputs
+
+    def get_providers(self):
+        return ["CPUExecutionProvider"]
+
+    def io_binding(self):
+        return IOBinding()
+
+    def _run(self, feeds, output_names):
+        js_feeds = {}
+        for name, arr in feeds.items():
+            js_feeds[name] = {"type": str(arr.dtype), "dims": list(arr.shape), "data": arr.tobytes()}
+        res = run_sync(omrBridge.run(self.key, to_js(js_feeds, dict_converter=__import__("js").Object.fromEntries), to_js(output_names)))
+        out = []
+        res = res.as_object_map()
+        for name in output_names:
+            t = res[name]
+            arr = np.frombuffer(t.data.to_bytes(), dtype=_DTYPES[t.type]).reshape(tuple(t.dims.to_py()))
+            out.append(arr)
+        return out
+
+    def run_with_iobinding(self, binding=None, iobinding=None, *_a, **_k):
+        b = binding or iobinding
+        names = b.output_names or [o.name for o in self._outputs]
+        b.outputs = [OrtValue(a) for a in self._run(b.inputs, names)]
+
+    def run(self, output_names, feeds, *_a, **_k):
+        return self._run(feeds, output_names or [o.name for o in self._outputs])

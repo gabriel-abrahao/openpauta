@@ -147,3 +147,34 @@ body { margin: 0; min-height: 100dvh; }
 .mixer-reset { text-align: right; padding-top: 8px; }
 .switch { width: 22px; height: 22px; accent-color: var(--ink); }
 .score-meta.warn { color: #7a5410; white-space: normal; }
+
+/* OCR consent + progress */
+.ocr-facts { margin: 4px 0 6px; padding-left: 18px; font-size: .92rem; line-height: 1.45; }
+.ocr-facts li { margin: 6px 0; }
+.ocr-panel {
+  position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto; padding: 14px 16px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18);
+}
+.ocr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ocr-title { font-weight: 700; }
+.ocr-steps { list-style: none; margin: 10px 0; padding: 0; font-size: .88rem; display: grid; gap: 4px; }
+.ocr-step { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.ocr-step.active { color: var(--ink); font-weight: 600; }
+.ocr-step.done { color: var(--ink); }
+.ocr-dot { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--line); flex: none; box-sizing: border-box; }
+.ocr-step.active .ocr-dot { border-color: var(--accent); border-top-color: transparent; animation: spin .9s linear infinite; }
+.ocr-step.done .ocr-dot { background: var(--ink); border-color: var(--ink); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ocr-bar { height: 8px; border-radius: 99px; background: #eee8da; overflow: hidden; position: relative; }
+.ocr-bar-fill { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
+.ocr-bar.indeterminate .ocr-bar-fill { width: 35%; position: absolute; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { 0% { left: -35%; } 100% { left: 100%; } }
+.ocr-detail { font-size: .88rem; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.ocr-time { font-size: .8rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ocr-status { font-size: .88rem; margin: 4px 0; }
+.sheet-ctrl.wrap { flex-wrap: wrap; }
+.sheet-title.small { font-size: .95rem; }
+.sheet { max-height: 88dvh; overflow-y: auto; }
+.banner { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius); background: #fde9c2; color: #5a3d07; font-size: .9rem; }
+.banner[hidden] { display: none; }

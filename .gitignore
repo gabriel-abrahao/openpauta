@@ -5,3 +5,4 @@ dev-dist/
 .DS_Store
 desktop/build/
 desktop/dist/
+public/omr/

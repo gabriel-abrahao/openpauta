@@ -1,5 +1,6 @@
 import { db, type ScorePrefs, type ScoreRecord } from './db';
 import { findImporter } from '../importers';
+import { removeFromFolder, scheduleFolderSync } from '../storage/folder';
 
 export type AddOutcome =
   | { file: string; ok: true; record: ScoreRecord }
@@ -14,7 +15,7 @@ function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export async function addFile(file: File): Promise<AddOutcome> {
+export async function addFile(file: File, onProgress?: (text: string, fraction?: number) => void): Promise<AddOutcome> {
   const importer = findImporter(file);
   if (!importer) return { file: file.name, ok: false, error: 'Unsupported file type' };
 
@@ -23,7 +24,7 @@ export async function addFile(file: File): Promise<AddOutcome> {
   if (existing) return { file: file.name, ok: false, duplicate: true, error: `Already in library as "${existing.title}"` };
 
   try {
-    const res = await importer.import(file);
+    const res = await importer.import(file, onProgress);
     const record: ScoreRecord = {
       id: newId(),
       title: res.title,
@@ -39,15 +40,19 @@ export async function addFile(file: File): Promise<AddOutcome> {
       addedAt: Date.now(),
     };
     await db.scores.add(record);
+    scheduleFolderSync();
     return { file: file.name, ok: true, record };
   } catch (e) {
     return { file: file.name, ok: false, error: (e as Error).message ?? String(e) };
   }
 }
 
-export async function addFiles(files: Iterable<File>): Promise<AddOutcome[]> {
+export async function addFiles(
+  files: Iterable<File>,
+  onProgress?: (text: string, fraction?: number) => void,
+): Promise<AddOutcome[]> {
   const out: AddOutcome[] = [];
-  for (const f of files) out.push(await addFile(f)); // sequential: keeps memory low on phones
+  for (const f of files) out.push(await addFile(f, onProgress)); // sequential: keeps memory low on phones
   return out;
 }
 
@@ -59,12 +64,15 @@ export function getScore(id: string): Promise<ScoreRecord | undefined> {
   return db.scores.get(id);
 }
 
-export function deleteScore(id: string): Promise<void> {
-  return db.scores.delete(id);
+export async function deleteScore(id: string): Promise<void> {
+  const rec = await db.scores.get(id);
+  await db.scores.delete(id);
+  if (rec) await removeFromFolder(rec).catch(() => {});
 }
 
 export async function savePrefs(id: string, prefs: ScorePrefs): Promise<void> {
   await db.scores.update(id, { prefs });
+  scheduleFolderSync();
 }
 
 export function touchScore(id: string): Promise<number> {
@@ -75,13 +83,4 @@ export function matches(s: ScoreRecord, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [s.title, s.composer ?? '', s.sourceName, ...s.tracks].some((x) => x.toLowerCase().includes(q));
-}
-
-/** Ask the browser not to evict our IndexedDB data under storage pressure. */
-export async function requestPersistence(): Promise<void> {
-  try {
-    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
-  } catch {
-    /* not supported */
-  }
 }

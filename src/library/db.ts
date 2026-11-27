@@ -38,10 +38,16 @@ export interface ScoreRecord {
 
 class LibraryDB extends Dexie {
   scores!: Table<ScoreRecord, string>;
+  /** Small app state, e.g. the chosen storage folder handle. */
+  kv!: Table<{ key: string; value: unknown }, string>;
   constructor() {
     super('sheet-music-player');
     this.version(1).stores({
       scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
+    });
+    this.version(2).stores({
+      scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
+      kv: 'key',
     });
   }
 }
