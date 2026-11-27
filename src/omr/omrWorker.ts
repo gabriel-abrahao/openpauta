@@ -124,7 +124,7 @@ async function getFile(base: string, path: string, onBytes: (n: number) => void)
     }
   }
   const cache = await caches.open(isModel ? MODEL_CACHE : RUNTIME_CACHE).catch(() => null);
-  const hit = await cache?.match(url);
+  const hit = await cache?.match(url, { ignoreVary: true }); // the service worker may have cached it with "Vary: Origin"
   if (hit) {
     const buf = await hit.arrayBuffer();
     onBytes(buf.byteLength);

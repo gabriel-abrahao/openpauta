@@ -67,7 +67,7 @@ export async function getLocalOcrStatus(): Promise<LocalOcrStatus> {
     const dir = await grantedFolder();
     for (const f of m.files) {
       const isModel = f.path.startsWith('models/');
-      let hit = !!(await (isModel ? mc : rc).match(`${BASE}omr/${f.path}`));
+      let hit = !!(await (isModel ? mc : rc).match(`${BASE}omr/${f.path}`, { ignoreVary: true }));
       if (!hit && isModel && dir) hit = ((await readFile(dir, `ocr-engine/${f.path}`))?.size ?? 0) > 0;
       if (!hit) missing += f.bytes;
     }
