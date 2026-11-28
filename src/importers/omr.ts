@@ -13,6 +13,7 @@ import { askOcrConsent, OcrPanel } from '../ui/ocrPanel';
 import { enableNotifications, notificationsSupported, startBackgroundSupport } from '../omr/background';
 import type { OcrProgress } from '../omr/protocol';
 import { h } from '../ui/dom';
+import { autoSplitVocalStaves } from '../score/splitVoices';
 
 /** Panel footer: background behaviour + opt-in "notify me" (needs a click for the permission). */
 function backgroundNote(): HTMLElement {
@@ -197,7 +198,9 @@ async function importLocally(file: File): Promise<ImportResult> {
   }
 }
 
-function toResult(file: File, musicxml: string, pages: number, warnings: string[], meta?: PagesMeta): ImportResult {
+function toResult(file: File, rawXml: string, pages: number, warnings: string[], meta?: PagesMeta): ImportResult {
+    // Bracketed vocal staves recognized as one part ("Voices") → one track per singer.
+    const musicxml = autoSplitVocalStaves(rawXml).xml;
     const data = new TextEncoder().encode(musicxml);
     const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(data, new alphaTab.Settings());
     const detected = score.title?.replace(/\u00a0/g, ' ').trim(); // alphaTab uses non-breaking spaces

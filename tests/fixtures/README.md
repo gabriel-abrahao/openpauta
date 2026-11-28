@@ -51,3 +51,11 @@ Used by `tests/staves.py` (part assignment across systems, see `src/omr/py/staff
 | `ode-to-joy-sung.musicxml` | The Ode to Joy sample with two verses of Schiller's text (public domain) on the melody, hyphenated |
 
 Used by `tests/lyrics.py` (lyrics view) and `tests/my_voice.py`.
+## split/ — splitting voices into tracks
+
+Soprano + alto of J. S. Bach, chorale BWV 66.6, measures 1–4 (public domain; pitches taken from the
+music21 corpus, BSD-3-Clause), written as MusicXML by `make_fixtures.py`:
+- `sa-voices.musicxml`: one staff, soprano = voice 1, alto = voice 2
+- `sa-staves.musicxml`: one part with two treble staves
+- `sa-chords.musicxml`: soprano + alto as chords on the soprano's rhythm
+Used by `tests/split_voices.py`.

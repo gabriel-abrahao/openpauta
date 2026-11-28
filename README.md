@@ -58,6 +58,12 @@ src/ui/          library view, score view (transport, settings sheet, mixer)
 
 See `PLAN.md` for the roadmap, including OCR/OMR of PDF/PNG.
 
+### Splitting voices (choir)
+Each singer can get a track of their own:
+- OCR: two bracketed vocal staves next to a piano are split automatically into "Voice 1", "Voice 2", … (rename them with 🎚).
+- Any score: 🎚 → ⑂ next to a track → split its staves into separate tracks, the two voices of a staff
+  (stems up / down), or two-note chords into top / bottom notes. "Undo split" in the same list restores the original.
+
 ## License
 Sheet Music Player is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
 study, modify and share it; if you distribute it, or run a modified version for others over a network,
