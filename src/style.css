@@ -333,3 +333,24 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .split-warn { font-size: .8rem; margin: 4px 4px 0; }
 .split-scrim, .split-sheet { z-index: 70; }
 .split-btn { font-weight: 700; }
+
+/* OCR panel: collapse to one line, or move to the top (preferences remembered) */
+.ocr-panel { padding-top: 6px; }
+.ocr-handle { width: 36px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 6px; cursor: pointer; }
+.ocr-head-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.ocr-icon { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.ocr-icon:hover { background: #f1ede2; }
+.ocr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocr-mini { display: none; font-size: .85rem; cursor: pointer; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+.ocr-panel.collapsed { padding-bottom: 8px; }
+.ocr-panel.collapsed .ocr-steps,
+.ocr-panel.collapsed .ocr-detail,
+.ocr-panel.collapsed .ocr-time,
+.ocr-panel.collapsed .ocr-bg { display: none; }
+.ocr-panel.collapsed .ocr-mini { display: block; }
+.ocr-panel.collapsed .ocr-bar { height: 4px; }
+.ocr-panel.at-top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+.ocr-panel.at-top .ocr-handle { order: 99; margin: 6px auto 0; }
+.ocr-panel.at-top { display: flex; flex-direction: column; }
+.ocr-panel.at-top > * { order: 0; }
+.ocr-panel.at-top > .ocr-handle { order: 99; }
