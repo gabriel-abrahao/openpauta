@@ -1,5 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
-import { getScore, savePrefs, touchScore } from '../library/library';
+import { getScore, savePrefs, saveTrackNames, touchScore } from '../library/library';
+import { openExportSheet } from './exportImages';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
 import { h, toast } from './dom';
@@ -37,6 +38,10 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   let key: KeyInfo = { fifths: 0, minor: false };
   let seeking = false;
   const originalKeys = new WeakMap<object, number>();
+  /** Track names as in the file; renames live in prefs.trackNames. */
+  let originalNames: string[] = [];
+  let recData: Uint8Array | null = null;
+  let recTitle = '';
 
   // ---------- elements ----------
   const title = h('h1', { class: 'score-heading' }, 'Loading…');
@@ -69,6 +74,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   );
   const metroToggle = h('input', { type: 'checkbox', class: 'switch', 'aria-label': 'Metronome' });
   const countInToggle = h('input', { type: 'checkbox', class: 'switch', 'aria-label': 'Count-in' });
+  const exportBtn = h('button', { class: 'btn', disabled: true }, 'Export images…');
 
   // Settings sheet
   const layoutPage = h('button', { class: 'seg', 'data-v': 'page' }, 'Page');
@@ -101,6 +107,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     row('Speed', spDown, spVal, spUp),
     row('Metronome', metroToggle),
     row('Count-in', countInToggle),
+    row('Export', exportBtn),
   );
   const scrim = h('div', { class: 'scrim', hidden: true });
 
@@ -165,20 +172,33 @@ export function renderScore(root: HTMLElement, id: string): () => void {
             },
             label[0],
           );
+        const renamed = !!prefs.trackNames?.[i];
+        const nameEl = h(
+          'button',
+          { class: 'mixer-name', title: 'Rename track', 'aria-label': `Rename ${trackLabel(i)}` },
+          trackLabel(i),
+          h('span', { class: 'rename-icon', 'aria-hidden': 'true' }, ' ✎'),
+        );
+        nameEl.addEventListener('click', () => startRename(i, nameEl));
         return h(
           'li',
           { class: audible ? 'mixer-row' : 'mixer-row silent' },
-          h('span', { class: 'mixer-name' }, t.name?.trim() || `Track ${i + 1}`),
+          nameEl,
+          renamed
+            ? h('button', { class: 'icon-btn small', title: `Back to "${originalNames[i]}"`, 'aria-label': `Reset name of ${trackLabel(i)}`, onclick: () => renameTrack(i, '') }, '↺')
+            : null,
           toggle('muted', 'Mute', muted.has(i), 'mute'),
           toggle('solo', 'Solo', solo.has(i), 'solo'),
         );
       });
+    const anyRenamed = Object.keys(prefs.trackNames ?? {}).length > 0;
+    const anyMuteSolo = !!(prefs.muted?.length || prefs.solo?.length);
     const resetRow =
-      prefs.muted?.length || prefs.solo?.length
+      anyMuteSolo || anyRenamed
         ? h(
             'li',
             { class: 'mixer-reset' },
-            h(
+            !anyMuteSolo ? null : h(
               'button',
               {
                 class: 'link-btn',
@@ -190,11 +210,76 @@ export function renderScore(root: HTMLElement, id: string): () => void {
                   persist();
                 },
               },
-              'Reset all',
+              'Reset mute/solo',
             ),
+            anyRenamed ? h('button', { class: 'link-btn', onclick: () => resetNames() }, 'Original names') : null,
           )
         : null;
-    mixerList.replaceChildren(...rows, ...(resetRow ? [resetRow] : []));
+    mixerList.replaceChildren(
+      ...rows,
+      ...(resetRow ? [resetRow] : []),
+      h('li', { class: 'mixer-hint faint' }, 'Tap a name to rename it.'),
+    );
+  }
+
+  // ---------- track names ----------
+  function trackLabel(i: number): string {
+    return prefs.trackNames?.[i]?.trim() || originalNames[i] || `Track ${i + 1}`;
+  }
+
+  /** Put the current names on the score model (staff labels), the "Show" list and the library record. */
+  function applyTrackNames(save: boolean) {
+    if (!score) return;
+    score.tracks.forEach((t, i) => {
+      t.name = trackLabel(i);
+      t.shortName = trackLabel(i);
+    });
+    const shown = trackSelect.value;
+    trackSelect.replaceChildren(
+      h('option', { value: 'all' }, `All tracks (${score.tracks.length})`),
+      ...score.tracks.map((_t, i) => h('option', { value: String(i) }, trackLabel(i))),
+    );
+    trackSelect.value = shown || 'all';
+    if (save) void saveTrackNames(id, prefs, score.tracks.map((_t, i) => trackLabel(i)));
+  }
+
+  function renameTrack(i: number, name: string) {
+    const names = { ...(prefs.trackNames ?? {}) };
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!clean || clean === originalNames[i]) delete names[i];
+    else names[i] = clean.slice(0, 60);
+    prefs.trackNames = Object.keys(names).length ? names : undefined;
+    applyTrackNames(true);
+    drawMixer();
+    api?.render();
+  }
+
+  function resetNames() {
+    prefs.trackNames = undefined;
+    applyTrackNames(true);
+    drawMixer();
+    api?.render();
+  }
+
+  function startRename(i: number, el: HTMLElement) {
+    const input = h('input', { type: 'text', class: 'rename-input', 'aria-label': `New name for ${trackLabel(i)}`, maxlength: '60' });
+    input.value = trackLabel(i);
+    let done = false;
+    const commit = (save: boolean) => {
+      if (done) return;
+      done = true;
+      if (save) renameTrack(i, input.value);
+      else drawMixer();
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // keep Escape/Space from closing the sheet or toggling playback
+      if (e.key === 'Enter') commit(true);
+      else if (e.key === 'Escape') commit(false);
+    });
+    input.addEventListener('blur', () => commit(true));
+    el.replaceWith(input);
+    input.focus();
+    input.select();
   }
 
   // ---------- metronome / count-in ----------
@@ -307,6 +392,16 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   spDown.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, -1)));
   spUp.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, +1)));
 
+  exportBtn.addEventListener('click', () => {
+    if (!score || !recData) return;
+    openSheet(null);
+    const v = prefs.trackView ?? 'all';
+    openExportSheet(
+      { title: recTitle, data: recData, prefs: { ...prefs }, trackLabels: score.tracks.map((_t, i) => trackLabel(i)) },
+      v === 'all' ? score.tracks.map((_t, i) => i) : [v],
+    );
+  });
+
   // ---------- transport ----------
   playBtn.addEventListener('click', () => {
     preferPlaybackAudioSession();
@@ -342,6 +437,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       return;
     }
     title.textContent = rec.title;
+    recData = new Uint8Array(rec.data);
+    recTitle = rec.title;
     document.title = `${rec.title} · Sheet Music Player`;
     prefs = { ...(rec.prefs ?? {}) };
     if (prefs.zoom === undefined) prefs.zoom = window.innerWidth < 600 ? 0.8 : 1;
@@ -378,12 +475,11 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     });
     a.scoreLoaded.on((s) => {
       score = s;
+      originalNames = s.tracks.map((t, i) => t.name?.replace(/\u00a0/g, ' ').trim() || `Track ${i + 1}`);
       const bar = s.tracks[0]?.staves[0]?.bars[0];
       if (bar) key = { fifths: Number(bar.keySignature), minor: Number(bar.keySignatureType) === 1 };
-      trackSelect.replaceChildren(
-        h('option', { value: 'all' }, `All tracks (${s.tracks.length})`),
-        ...s.tracks.map((t, i) => h('option', { value: String(i) }, t.name?.trim() || `Track ${i + 1}`)),
-      );
+      applyTrackNames(false);
+      exportBtn.disabled = false;
       if (typeof prefs.trackView === 'number' && prefs.trackView >= s.tracks.length) prefs.trackView = 'all';
       applyTranspose(prefs.transpose ?? 0, true);
       a.updateSettings();

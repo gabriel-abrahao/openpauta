@@ -9,6 +9,8 @@ Browser-based sheet music player (installable PWA) for phone and desktop.
 - Page or horizontal layout, zoom, show all tracks or a single one
 - MIDI playback (built-in SoundFont), cursor that follows playback, tap a note to seek, seek bar
 - Track mixer with mute / solo
+- Rename tracks (tap a name in the 🎚 track panel); names are kept per score, the file itself is not changed
+- Export selected tracks as PNG images sized for a phone held sideways (⚙ → Export images…), with transposition and renamed tracks applied
 - Transpose (±12 semitones, key signatures follow), speed 50–150 %, metronome, count-in
 - Per-score settings are remembered; works offline once loaded
 - Optional: import PDF / PNG / JPG through a local OCR server (`omr-server/`, uses homr); results are marked "needs review"

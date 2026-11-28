@@ -14,6 +14,8 @@ export interface ScorePrefs {
   solo?: number[];
   metronome?: boolean;
   countIn?: boolean;
+  /** User-chosen track names by track index (the MusicXML itself is not changed). */
+  trackNames?: Record<string, string>;
 }
 
 export interface ScoreRecord {

@@ -75,6 +75,12 @@ export async function savePrefs(id: string, prefs: ScorePrefs): Promise<void> {
   scheduleFolderSync();
 }
 
+/** Save renamed tracks: names in prefs (source of truth) + the displayed track list (library card, search). */
+export async function saveTrackNames(id: string, prefs: ScorePrefs, tracks: string[]): Promise<void> {
+  await db.scores.update(id, { prefs, tracks });
+  scheduleFolderSync();
+}
+
 export function touchScore(id: string): Promise<number> {
   return db.scores.update(id, { lastOpenedAt: Date.now() });
 }
