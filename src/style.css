@@ -272,3 +272,12 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .piano .sheet, .piano-sheet { color: var(--ink); }
 .piano-toggle[aria-pressed='true'] { background: rgba(255,255,255,.2); }
 .ms-btn.piano-on { color: #fff; }
+
+/* Short screens (phone landscape, esp. with the piano docked): compact top bar + transport */
+@media (max-height: 500px) {
+  .topbar { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+  .topbar .btn, .topbar .icon-btn { min-height: 32px; height: 32px; }
+  .transport { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); gap: 8px; }
+  .play-btn { width: 40px; height: 40px; font-size: 1rem; }
+  .transport-row { margin-top: 0; }
+}
