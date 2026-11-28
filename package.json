@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "description": "Browser-based sheet music player (PWA)",
   "scripts": {
+    "predev": "node scripts/copy-webmscore.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "node scripts/copy-webmscore.mjs"
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
@@ -13,7 +15,8 @@
     "fflate": "^0.8.3",
     "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.5.438",
-    "pyodide": "^314.0.8"
+    "pyodide": "^314.0.8",
+    "webmscore": "^1.2.1"
   },
   "devDependencies": {
     "@coderline/alphatab-vite": "^1.9.0",

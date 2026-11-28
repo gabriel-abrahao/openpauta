@@ -96,3 +96,13 @@ Optional and off by default (no prompt). In a score, the **🎤** button in the 
 chosen track) as large text lines with bar numbers, verse selector, A−/A+ text size; the current syllable is
 highlighted during playback and tapping a word plays from there. Lyrics come from the MusicXML (`<lyric>`); scores
 without lyrics show "No lyrics in this score yet."
+
+## MuseScore files (.mscz / .mscx)
+MuseScore files can be added like MusicXML (file picker, drag & drop, Android share). They are converted
+to MusicXML in the browser by [webmscore](https://github.com/LibreScore/webmscore) (MuseScore's engine in
+WebAssembly). The converter (~18 MB, ~9 MB compressed) is downloaded only the first time a MuseScore file
+is imported, then works offline. The original file is kept ("⋮ → Export original file").
+Tested with MuseScore 3 (.mscx 3.02) and MuseScore 4.5/4.6 files from OpenScore Lieder (21 files, notes,
+rhythms and lyrics identical to OpenScore's own MusicXML exports). webmscore is based on MuseScore 3.6, so
+features that only exist in newer MuseScore versions may be dropped; if a file fails, export MusicXML from
+MuseScore instead. `tests/mscz.py` covers import, playback, export, offline use and corrupt files.

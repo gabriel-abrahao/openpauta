@@ -50,6 +50,11 @@ registerRoute(
   ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/') && !url.pathname.endsWith('/manifest.json'),
   new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 }), isolation] }),
 );
+// MuseScore file reader (webmscore, ~18 MB), loaded on the first .mscz/.mscx import, then offline.
+registerRoute(
+  ({ url }) => url.pathname.includes('/mscz/'),
+  new CacheFirst({ cacheName: 'smp-mscz', plugins: [new ExpirationPlugin({ maxEntries: 10 }), isolation] }),
+);
 // onnxruntime-web WASM (15 MB), only needed for OCR.
 registerRoute(
   ({ url }) => url.pathname.endsWith('.wasm'),
