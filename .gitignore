@@ -6,3 +6,4 @@ dev-dist/
 desktop/build/
 desktop/dist/
 public/omr/
+__pycache__/
