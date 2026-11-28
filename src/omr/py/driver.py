@@ -10,6 +10,10 @@ from homr.music_xml_generator import XmlGeneratorArguments  # noqa: E402
 from homr.relieur import process_concat  # noqa: E402
 from js import omrPage  # noqa: E402
 
+import staff_systems  # noqa: E402  (our fix for systems with hidden staves, see that module)
+
+staff_systems.install()
+
 TITLE_DETECTION = False  # set by the worker when RapidOCR + its models are shipped
 _RAPIDOCR_MODELS = "/lib/py/rapidocr/models/"
 

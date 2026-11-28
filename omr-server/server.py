@@ -255,9 +255,24 @@ def open_app_window(url: str) -> None:
     webbrowser.open(url)
 
 
+def _install_staff_systems() -> None:
+    """Same homr fixes as the in-browser OCR (systems with hidden staves), see src/omr/py/staff_systems.py."""
+    try:
+        import staff_systems  # bundled in the desktop app
+    except ImportError:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "omr" / "py"))
+        try:
+            import staff_systems
+        except ImportError:
+            print("staff_systems.py not found: running homr without the hidden-staves fix", file=sys.stderr)
+            return
+    staff_systems.install()
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "--homr":  # child process mode, see SELF_CMD
         sys.argv = ["homr", *sys.argv[2:]]
+        _install_staff_systems()
         from homr.main import main as homr_main
 
         homr_main()
