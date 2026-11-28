@@ -2,6 +2,9 @@ import * as alphaTab from '@coderline/alphatab';
 import { getScore, savePrefs, saveTrackNames, touchScore } from '../library/library';
 import { openExportSheet } from './exportImages';
 import { createMyVoice } from './myVoice';
+import { createLyricsView } from './lyricsView';
+import { musicXmlText } from '../storage/exportScore';
+import type { ScoreRecord } from '../library/db';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
 import { h, toast } from './dom';
@@ -84,6 +87,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   // Settings sheet
   const layoutPage = h('button', { class: 'seg', 'data-v': 'page' }, 'Page');
   const layoutHoriz = h('button', { class: 'seg', 'data-v': 'horizontal' }, 'Horizontal');
+  const layoutLyrics = h('button', { class: 'seg', 'data-v': 'lyrics' }, 'Lyrics');
   const zoomOut = h('button', { class: 'icon-btn', 'aria-label': 'Zoom out' }, '−');
   const zoomIn = h('button', { class: 'icon-btn', 'aria-label': 'Zoom in' }, '+');
   const zoomVal = h('span', { class: 'val' }, '100%');
@@ -104,7 +108,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Score settings', hidden: true },
     h('div', { class: 'sheet-handle' }),
-    row('View', h('div', { class: 'segmented' }, layoutPage, layoutHoriz)),
+    row('View', h('div', { class: 'segmented' }, layoutPage, layoutHoriz, layoutLyrics)),
     row('Zoom', zoomOut, zoomVal, zoomIn),
     row('Show', trackSelect),
     row('Transpose', trDown, trVal, trUp, trReset),
@@ -116,6 +120,22 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   );
   const scrim = h('div', { class: 'scrim', hidden: true });
 
+  const lv = createLyricsView({
+    api: () => api,
+    score: () => score,
+    musicXml: () => {
+      if (!recData) return null;
+      try {
+        return musicXmlText({ data: recData.buffer } as ScoreRecord);
+      } catch {
+        return null;
+      }
+    },
+    prefs: () => prefs,
+    persist: () => persist(),
+    trackLabel: (i) => trackLabel(i),
+  });
+
   const mv = createMyVoice({
     api: () => api,
     score: () => score,
@@ -126,7 +146,10 @@ export function renderScore(root: HTMLElement, route: string): () => void {
       applyMixer();
       drawMixer();
       syncSheet();
+      lv.rebuild();
     },
+    isLyrics: () => prefs.layout === 'lyrics',
+    setLyrics: (on) => applyLayout(on ? 'lyrics' : (prefs.layoutBeforeLyrics ?? 'page')),
     applyTrackView: () => applyTrackView(),
     openSheet: (w) => openSheet(w),
     openExportImages: (tracks) => openImageExport(tracks),
@@ -136,7 +159,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
 
   root.replaceChildren(
     h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, mv.button, pianoButton(), menuBtn),
-    h('main', { class: 'score-page' }, status, viewport),
+    h('main', { class: 'score-page' }, status, viewport, lv.el),
     transport,
     scrim,
     sheet,
@@ -310,6 +333,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     trackSelect.value = shown || 'all';
     if (save) void saveTrackNames(id, prefs, score.tracks.map((_t, i) => trackLabel(i)));
     mv.updateButton();
+    lv.rebuild();
   }
 
   function renameTrack(i: number, name: string) {
@@ -371,6 +395,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   function syncSheet() {
     layoutPage.classList.toggle('on', (prefs.layout ?? 'page') === 'page');
     layoutHoriz.classList.toggle('on', prefs.layout === 'horizontal');
+    layoutLyrics.classList.toggle('on', prefs.layout === 'lyrics');
     zoomVal.textContent = `${Math.round((prefs.zoom ?? 1) * 100)}%`;
     trackSelect.value = String(prefs.trackView ?? 'all');
     const t = prefs.transpose ?? 0;
@@ -388,8 +413,19 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     api.render();
   }
 
-  function applyLayout(v: 'page' | 'horizontal') {
+  function applyLayout(v: 'page' | 'horizontal' | 'lyrics') {
+    const wasLyrics = prefs.layout === 'lyrics';
+    if (v === 'lyrics' && !wasLyrics) prefs.layoutBeforeLyrics = prefs.layout === 'horizontal' ? 'horizontal' : 'page';
     prefs.layout = v;
+    viewport.hidden = v === 'lyrics';
+    lv.show(v === 'lyrics');
+    if (v === 'lyrics') {
+      if (score) status.hidden = true; // a hidden score may never report 'render finished'
+      persist();
+      syncSheet();
+      mv.updateButton();
+      return;
+    }
     if (api) {
       api.settings.display.layoutMode = v === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
       viewport.classList.toggle('horizontal', v === 'horizontal');
@@ -401,6 +437,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   }
   layoutPage.addEventListener('click', () => applyLayout('page'));
   layoutHoriz.addEventListener('click', () => applyLayout('horizontal'));
+  layoutLyrics.addEventListener('click', () => applyLayout('lyrics'));
 
   function applyZoom(z: number) {
     prefs.zoom = z;
@@ -561,6 +598,11 @@ export function renderScore(root: HTMLElement, route: string): () => void {
       applyMixer();
       drawMixer();
       if (voiceParam && !mv.selectByName(voiceParam)) toast(`No track named "${voiceParam}" in this score`);
+      if (prefs.layout === 'lyrics') {
+        viewport.hidden = true;
+        status.hidden = true;
+        lv.show(true);
+      }
     });
     a.soundFontLoad.on((e) => {
       if (e.total > 0) loadInfo.textContent = `Loading sounds ${Math.round((e.loaded / e.total) * 100)}%`;
@@ -599,6 +641,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     });
     a.playerFinished.on(() => mv.onFinished());
     a.playerPositionChanged.on((e) => {
+      lv.onPosition(e.currentTick);
       if (e.isSeek) piano.clearPlayback();
       timeEl.textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`;
       if (!seeking) {

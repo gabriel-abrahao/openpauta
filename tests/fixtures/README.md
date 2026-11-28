@@ -42,3 +42,12 @@ these tests (`make_fixtures.py`, music21). Rendered with Verovio using `condense
 | `two-pages.musicxml/.pdf`, `two-pages-p1.png`, `two-pages-p2.png` | 2 pages; page 2 starts with a piano-only interlude |
 
 Used by `tests/staves.py` (part assignment across systems, see `src/omr/py/staff_systems.py`).
+
+## `lyrics/` — scores with lyrics (public domain)
+
+| File | Content |
+|---|---|
+| `lindenbaum-excerpt.musicxml` | Schubert, *Der Lindenbaum* (Wilhelm Müller), bars 1–24, Voice + Piano, from the music21 corpus (BSD-3-Clause encoding of public-domain music); hyphenation as in the corpus file |
+| `ode-to-joy-sung.musicxml` | The Ode to Joy sample with two verses of Schiller's text (public domain) on the melody, hyphenated |
+
+Used by `tests/lyrics.py` (lyrics view) and `tests/my_voice.py`.

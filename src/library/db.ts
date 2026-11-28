@@ -3,7 +3,12 @@ import Dexie, { type Table } from 'dexie';
 export type ScoreStatus = 'ok' | 'needs-review';
 
 export interface ScorePrefs {
-  layout?: 'page' | 'horizontal';
+  /** 'lyrics' = the lyrics-only view (see src/ui/lyricsView.ts). */
+  layout?: 'page' | 'horizontal' | 'lyrics';
+  /** Lyrics view: shown track (when My Voice is off or has no lyrics) and verse index. */
+  lyricsTrack?: number;
+  layoutBeforeLyrics?: 'page' | 'horizontal';
+  lyricsVerse?: number;
   zoom?: number;
   /** 'all' or index of the single displayed track. */
   trackView?: 'all' | number;

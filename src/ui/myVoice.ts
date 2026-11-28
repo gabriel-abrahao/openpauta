@@ -30,6 +30,9 @@ export interface MyVoiceHost {
   record(): Promise<ScoreRecord | undefined>;
   /** Playback speed chosen in settings (the loop's speed ramp overrides it temporarily). */
   baseSpeed(): number;
+  /** Lyrics-only view (score ⚙ View: Lyrics). */
+  isLyrics(): boolean;
+  setLyrics(on: boolean): void;
 }
 
 const ACCOMP_RE = /piano|klavier|organ|orgel|guitar|gitarre|keyboard|accomp|begleit|harp|bass guitar|e-bass|drum|percuss/i;
@@ -503,6 +506,10 @@ export function createMyVoice(host: MyVoiceHost) {
           piano.clearPlayback();
           host.refreshMixer();
           host.persist();
+          draw();
+        }),
+        toggleBtn('📝 Lyrics only', host.isLyrics(), () => {
+          host.setLyrics(!host.isLyrics());
           draw();
         }),
         toggleBtn('Large lyrics', !!opts().largeLyrics, () => {

@@ -75,3 +75,18 @@ orientation lock it is turned sideways), **⤡** docks it again. Keys are labell
 **« ‹ › »** shift by an octave / a key; **⚙** sets the number of white keys and the starting note.
 While a score plays, keys light up in each track's colour; choose the tracks with the **🎹** buttons in the
 track menu (🎚). Transposition is applied. On a computer, keys A W S E D F T G Y H U J K… play from the first C.
+
+## My Voice (choir practice) and lyrics view
+Optional and off by default (no prompt). In a score, the **🎤** button in the top bar opens the My Voice sheet:
+- choose your voice (any track; **None** turns the mode off and restores the view and mixer as before);
+- **Solo me** / **Hide me (karaoke)**, and a balance of *Me / Other voices / Accompaniment*
+  (which tracks count as accompaniment is guessed from their names — piano, organ, guitar… — and can be changed);
+- display: all staves, only mine, or mine with the others faded; the 🎹 keyboard follows your voice; larger lyrics;
+- rehearse: loop bars (with an optional speed ramp 70 % → 100 %), play your starting note or the starting chord;
+- share: images of your part, a practice WAV (your voice louder), or the score as `Title (Voice).musicxml`
+  — opening that file in the app selects the voice (a link `#/score/<id>?voice=Alto` does the same on one device).
+
+**Lyrics view** (⚙ → View → *Lyrics*, or *📝 Lyrics only* in the My Voice sheet): the lyrics of your voice (or a
+chosen track) as large text lines with bar numbers, verse selector, A−/A+ text size; the current syllable is
+highlighted during playback and tapping a word plays from there. Lyrics come from the MusicXML (`<lyric>`); scores
+without lyrics show "No lyrics in this score yet."
