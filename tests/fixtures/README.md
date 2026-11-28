@@ -59,3 +59,9 @@ music21 corpus, BSD-3-Clause), written as MusicXML by `make_fixtures.py`:
 - `sa-staves.musicxml`: one part with two treble staves
 - `sa-chords.musicxml`: soprano + alto as chords on the soprano's rhythm
 Used by `tests/split_voices.py`.
+
+## mscz/ — MuseScore import (tests/mscz.py)
+From the OpenScore Lieder corpus (https://github.com/OpenScore/Lieder), CC0 1.0:
+- `just-for-today.ms4.mscz` (MuseScore 4.6), `just-for-today.ms3.mscx` (same song, MuseScore 3 format 3.02),
+  `just-for-today.ref.mxl` (OpenScore's MusicXML export, used as reference) — Jane Bingham Abbott, "Just for Today" (lc6583477)
+- `lindenbaum.ms4.mscz` (MuseScore 4.6) + `lindenbaum.ref.mxl` — Schubert, Winterreise D.911 No. 5 "Der Lindenbaum" (lc5016466)

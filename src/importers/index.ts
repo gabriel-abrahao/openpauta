@@ -1,9 +1,10 @@
 import { musicXmlImporter } from './musicxml';
+import { msczImporter } from './mscz';
 import { omrImporter } from './omr';
 import type { Importer } from './types';
 
 // Order matters: first importer that accepts a file wins.
-export const importers: Importer[] = [musicXmlImporter, omrImporter];
+export const importers: Importer[] = [musicXmlImporter, msczImporter, omrImporter];
 
 export const acceptedExtensions = importers.flatMap((i) => i.extensions);
 

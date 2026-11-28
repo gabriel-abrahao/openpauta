@@ -97,7 +97,9 @@ export function renderLibrary(root: HTMLElement): () => void {
     if (scores.length) {
       const needsOcr = scores.some((f) => isImage(f) || isPdf(f) || isPagesBundle(f));
       if (!needsOcr) toast('Adding…'); // OCR shows its own progress panel
-      const res = await addFiles(scores);
+      // MuseScore files report their own steps (first import downloads the reader).
+      const hasMscz = scores.some((f) => /\.msc[zx]$/i.test(f.name));
+      const res = await addFiles(scores, hasMscz ? (t) => toast(t, 120000) : undefined);
       toast(summarize(res), 5000);
       for (const r of res) if (r.ok) added.push(r.record.id);
     }
