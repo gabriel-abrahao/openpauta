@@ -8,6 +8,7 @@
  * - During playback the score view lights keys per track (colors = track order).
  */
 import { h } from './dom';
+import { sheetHandle } from './sheet';
 
 export const TRACK_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c940d'];
 export const trackColor = (i: number) => TRACK_COLORS[i % TRACK_COLORS.length];
@@ -518,7 +519,7 @@ class Piano {
     const sheet = h(
       'div',
       { class: 'sheet piano-sheet', role: 'dialog', 'aria-label': 'Keyboard settings' },
-      h('div', { class: 'sheet-handle' }),
+      sheetHandle({ id: 'pianoSettings', onClose: close }),
       h('div', { class: 'sheet-title' }, 'Keyboard'),
       row('Size', count, countVal),
       row('Starts at', letter, octave),

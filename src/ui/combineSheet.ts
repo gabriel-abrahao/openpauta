@@ -5,6 +5,7 @@
 import { countPdfPages, renderPdfPage } from '../omr/local';
 import { isImage, isPdf, makePagesBundle, naturalCompare, type PageRef } from '../omr/pages';
 import { h } from './dom';
+import { sheetHandle } from './sheet';
 
 export type CombineChoice = { mode: 'combine'; bundle: File } | { mode: 'separate' } | { mode: 'cancel' };
 
@@ -140,7 +141,7 @@ export function askCombine(files: File[]): Promise<CombineChoice> {
       const sheet = h(
         'div',
         { class: 'sheet combine-sheet', role: 'dialog', 'aria-label': 'Combine pages' },
-        h('div', { class: 'sheet-handle' }),
+        sheetHandle({ id: 'combine', onClose: () => finish({ mode: 'cancel' }) }),
         heading,
         h('p', { class: 'faint', style: 'font-size:.85rem;margin:0 0 8px' }, 'Pages are read in this order. Drag ⋮⋮ or use ↑ ↓ to change it.'),
         h('label', { class: 'faint', style: 'font-size:.8rem' }, 'Title (if left as is, a title found on the first page is used)'),

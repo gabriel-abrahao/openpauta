@@ -3,6 +3,7 @@ import { getScore, splitTrack, undoEdits } from '../library/library';
 import { analyzeParts, splitOptions, type SplitOption } from '../score/splitVoices';
 import { musicXmlText } from '../storage/exportScore';
 import { h, toast } from './dom';
+import { sheetHandle } from './sheet';
 
 /** Re-open the current score view with the new data. */
 function reloadScore() {
@@ -53,7 +54,7 @@ export async function openSplitSheet(scoreId: string, trackIndex: number, trackN
   const sheet = h(
     'div',
     { class: 'sheet split-sheet', role: 'dialog', 'aria-label': `Split ${trackName}` },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'split', onClose: close }),
     h('div', { class: 'sheet-title' }, `Split "${trackName}"`),
     h(
       'p',

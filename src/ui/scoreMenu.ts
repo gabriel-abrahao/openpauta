@@ -3,6 +3,7 @@ import { deleteScore, updateScoreInfo } from '../library/library';
 import type { ScoreRecord } from '../library/db';
 import { exportMusicXml, exportOriginal } from '../storage/exportScore';
 import { h, toast } from './dom';
+import { sheetHandle } from './sheet';
 
 const RESULT_TEXT = { shared: 'Shared', downloaded: 'Downloaded', cancelled: '' } as const;
 
@@ -39,7 +40,7 @@ export function openScoreMenu(rec: ScoreRecord, onChanged: () => void): void {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': `Actions for ${rec.title}` },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'scoreMenu', onClose: close }),
     h('div', { class: 'sheet-title' }, rec.title),
     h(
       'div',
@@ -86,7 +87,7 @@ export function openRenameSheet(rec: ScoreRecord, onChanged: () => void): void {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Rename score' },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'rename', onClose: close }),
     h('div', { class: 'sheet-title' }, 'Title and subtitle'),
     h('label', { class: 'field-label' }, 'Title'),
     title,

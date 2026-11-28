@@ -356,3 +356,20 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .ocr-panel.at-top > .ocr-handle { order: 99; }
 .score-subtitle { color: var(--muted); font-size: .9rem; margin-top: 1px; font-style: italic; }
 .field-label { display: block; font-size: .8rem; color: var(--muted); margin: 6px 0 4px; }
+
+/* Sheet grab handle: tap to close, drag to resize (src/ui/sheet.ts) */
+.sheet-drag {
+  position: sticky; top: -8px; z-index: 2;
+  margin: -8px -18px 4px; padding: 12px 18px 14px; min-height: 30px;
+  display: flex; align-items: flex-start; justify-content: center;
+  background: var(--paper); border-radius: 18px 18px 0 0;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.sheet-drag:active, .sheet-dragging .sheet-drag { cursor: grabbing; }
+.sheet-drag:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.sheet-drag .sheet-handle { margin: 0; width: 44px; height: 5px; transition: background .15s; }
+.sheet-drag:hover .sheet-handle, .sheet-dragging .sheet-handle { background: var(--muted); }
+.sheet { transition: max-height .18s ease-out; overscroll-behavior: contain; }
+.sheet.sheet-dragging { transition: none; }
+.sheet.sheet-closing { transition: transform .18s ease-in; }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet.sheet-closing { transition: none; } }

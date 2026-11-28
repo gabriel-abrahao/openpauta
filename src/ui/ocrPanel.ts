@@ -1,5 +1,6 @@
 import type { OcrProgress } from '../omr/protocol';
 import { h } from './dom';
+import { sheetHandle } from './sheet';
 
 export const fmtMB = (b: number) => `${Math.max(1, Math.round(b / 1e6))} MB`;
 
@@ -32,7 +33,7 @@ export function askOcrConsent(info: ConsentInfo): Promise<boolean> {
     const sheet = h(
       'div',
       { class: 'sheet', role: 'dialog', 'aria-label': 'Read sheet music on this device' },
-      h('div', { class: 'sheet-handle' }),
+      sheetHandle({ id: 'ocrConsent', onClose: () => done(false) }),
       h('div', { class: 'sheet-title' }, 'Read sheet music on this device?'),
       h(
         'ul',

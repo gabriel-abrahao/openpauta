@@ -10,6 +10,7 @@ import type { ScorePrefs } from '../library/db';
 import { transposeFifths } from '../player/keys';
 import { download } from '../storage/backup';
 import { h, toast } from './dom';
+import { sheetHandle } from './sheet';
 
 export interface ExportContext {
   title: string;
@@ -225,7 +226,7 @@ export function openExportSheet(ctx: ExportContext, shownTracks: number[]): void
   const sheet = h(
     'div',
     { class: 'sheet export-sheet', role: 'dialog', 'aria-label': 'Export images' },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'exportImages', onClose: close }),
     h('div', { class: 'sheet-title' }, 'Export images'),
     h('div', { class: 'ocr-status faint' }, `PNG pages for reading on a phone held sideways${transpose ? ` · transposed ${transpose > 0 ? '+' : '−'}${Math.abs(transpose)}` : ''}.`),
     h('div', { class: 'sheet-label', style: 'margin-top:8px' }, 'Tracks'),

@@ -14,6 +14,7 @@ import { download } from '../storage/backup';
 import { musicXmlText } from '../storage/exportScore';
 import { h, toast } from './dom';
 import { piano, trackColor } from './piano';
+import { sheetHandle } from './sheet';
 
 export interface MyVoiceHost {
   api(): alphaTab.AlphaTabApi | null;
@@ -59,7 +60,7 @@ export function createMyVoice(host: MyVoiceHost) {
   const sheet = h(
     'div',
     { class: 'sheet mv-sheet', role: 'dialog', 'aria-label': 'My voice', hidden: true },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'myVoice', onClose: () => host.openSheet(null) }),
     h('div', { class: 'sheet-title' }, '🎤 My voice'),
     body,
   );

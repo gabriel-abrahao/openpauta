@@ -10,6 +10,7 @@ import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
 import { h, toast } from './dom';
 import { piano, pianoButton, trackColor } from './piano';
+import { sheetHandle } from './sheet';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -79,7 +80,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   const mixerSheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Tracks', hidden: true },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'mixer', onClose: () => openSheet(null) }),
     h('div', { class: 'sheet-title' }, 'Tracks'),
     mixerList,
   );
@@ -110,7 +111,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Score settings', hidden: true },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'scoreSettings', onClose: () => openSheet(null) }),
     row('View', h('div', { class: 'segmented' }, layoutPage, layoutHoriz, layoutLyrics)),
     row('Zoom', zoomOut, zoomVal, zoomIn),
     row('Show', trackSelect),

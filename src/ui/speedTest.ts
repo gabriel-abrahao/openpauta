@@ -15,6 +15,7 @@ import {
 import type { OcrProgress } from '../omr/protocol';
 import { h, toast } from './dom';
 import { askOcrConsent, OcrPanel } from './ocrPanel';
+import { sheetHandle } from './sheet';
 
 export type SpeedTestKind = 'small' | 'page';
 const SAMPLES: Record<SpeedTestKind, { file: string; label: string }> = {
@@ -174,7 +175,7 @@ function showReport(text: string) {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Speed test results' },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'speedTest', onClose: close }),
     h('div', { class: 'sheet-title' }, 'Speed test results'),
     pre,
     h(

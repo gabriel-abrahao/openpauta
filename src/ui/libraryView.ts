@@ -33,6 +33,7 @@ import {
   syncFolder,
 } from '../storage/folder';
 import { canInstall, isInstalled, onInstallChange, promptInstall, requestPersistentStorage, storageInfo } from '../storage/persistence';
+import { sheetHandle } from './sheet';
 
 const SAMPLE_URL = new URL('samples/ode-to-joy.musicxml', document.baseURI).href;
 
@@ -345,7 +346,7 @@ export function renderLibrary(root: HTMLElement): () => void {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Settings', hidden: true },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'settings', onClose: () => openSettings(false) }),
     h('div', { class: 'sheet-title' }, 'OCR server (optional)'),
     h(
       'p',
