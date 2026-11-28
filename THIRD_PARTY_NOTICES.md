@@ -1,6 +1,6 @@
 # Third-party notices
 
-Sheet Music Player is licensed under the **GNU AGPL-3.0-or-later** (see `LICENSE`).
+Pauta is licensed under the **GNU AGPL-3.0-or-later** (see `LICENSE`).
 Source code: https://github.com/gabriel-abrahao/sheet-music-playe
 
 It includes or downloads the following components. Each keeps its own license.

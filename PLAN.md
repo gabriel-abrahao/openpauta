@@ -1,4 +1,4 @@
-# Sheet Music Player — Implementation Plan
+# Pauta — Implementation Plan
 
 **Status (2026-11-27):** phases 1–6 done and deployed; transposition added; phase 7 prototype done (local homr server + app importer). See omr-server/README.md for the evaluation.
 

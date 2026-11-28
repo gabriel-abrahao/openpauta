@@ -1,6 +1,9 @@
-# Sheet Music Player
+# Pauta
 
-Browser-based sheet music player (installable PWA) for phone and desktop.
+*Free sheet music and choir practice. No accounts, no subscriptions.*
+
+Browser-based sheet music player and choir-practice companion (installable PWA) for phone and desktop.
+Formerly called "Sheet Music Player".
 
 **Live:** https://gabriel-abrahao.github.io/sheet-music-playe/
 
@@ -22,15 +25,15 @@ Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite
 
 ## Sharing from Android
 Install the app first (Chrome menu → **Install app** / **Add to Home screen**). It then appears in Android's
-share sheet as **Sheets**: share a screenshot, photo or PDF of sheet music and it is recognized right away
+share sheet as **Pauta**: share a screenshot, photo or PDF of sheet music and it is recognized right away
 (on-device OCR; the one-time engine download is confirmed first). Shared MusicXML/.mxl files are imported
 and opened directly, `.smplib` backups are restored. Works on Android/ChromeOS (Web Share Target); not on iOS.
 
 ## Desktop app (Windows, fully offline incl. OCR)
-One folder with the player, Python, homr and its models (~250 MB zip). Double-click `SheetMusicPlayer.exe`; it
+One folder with the player, Python, homr and its models (~250 MB zip). Double-click `Pauta.exe`; it
 opens the player in an app window and handles PDF/PNG/JPG import locally.
 
-- Download: Actions → "Desktop app (Windows)" → latest run → artifact `SheetMusicPlayer-windows`,
+- Download: Actions → "Desktop app (Windows)" → latest run → artifact `Pauta-windows`,
   or from Releases once a `v*` tag is pushed.
 - Build yourself: see `desktop/build.py` (needs `npm run build`, `pip install homr onnxruntime pyinstaller`, `homr --init`).
 
@@ -65,7 +68,7 @@ Each singer can get a track of their own:
   (stems up / down), or two-note chords into top / bottom notes. "Undo split" in the same list restores the original.
 
 ## License
-Sheet Music Player is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
+Pauta is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
 study, modify and share it; if you distribute it, or run a modified version for others over a network,
 you must make your source code available under the same license.
 

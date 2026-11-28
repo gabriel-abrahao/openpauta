@@ -9,9 +9,10 @@
  */
 import { h } from './dom';
 import { sheetHandle } from './sheet';
+import { voiceColor as trackColor } from './voiceColors';
 
-export const TRACK_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c940d'];
-export const trackColor = (i: number) => TRACK_COLORS[i % TRACK_COLORS.length];
+/** Track colours live in voiceColors.ts; re-exported here for existing imports. */
+export { trackColor };
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const WHITE_OFFSETS = [0, 2, 4, 5, 7, 9, 11];

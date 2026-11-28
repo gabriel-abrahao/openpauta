@@ -234,7 +234,8 @@ export function renderScore(root: HTMLElement, route: string): () => void {
         nameEl.addEventListener('click', () => startRename(i, nameEl));
         return h(
           'li',
-          { class: audible ? 'mixer-row' : 'mixer-row silent' },
+          { class: audible ? 'mixer-row' : 'mixer-row silent', style: `--voice:${trackColor(i)}` },
+          h('span', { class: 'voice-dot', 'aria-hidden': 'true' }),
           nameEl,
           renamed
             ? h('button', { class: 'icon-btn small', title: `Back to "${originalNames[i]}"`, 'aria-label': `Reset name of ${trackLabel(i)}`, onclick: () => renameTrack(i, '') }, '↺')
@@ -555,7 +556,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     recData = new Uint8Array(rec.data);
     recTitle = rec.title;
     recSubtitle = rec.subtitle;
-    document.title = `${rec.title} · Sheet Music Player`;
+    document.title = `${rec.title} · Pauta`;
     prefs = { ...(rec.prefs ?? {}) };
     if (prefs.zoom === undefined) prefs.zoom = window.innerWidth < 600 ? 0.8 : 1;
     viewport.classList.toggle('horizontal', prefs.layout === 'horizontal');
@@ -672,6 +673,6 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     window.removeEventListener('keydown', onEsc);
     api?.destroy();
     api = null;
-    document.title = 'Sheet Music Player';
+    document.title = 'Pauta';
   };
 }

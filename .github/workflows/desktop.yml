@@ -1,6 +1,6 @@
 name: Desktop app (Windows)
 
-# Builds SheetMusicPlayer-windows.zip: the player + offline OCR (homr) in one folder.
+# Builds Pauta-windows.zip: the player + offline OCR (homr) in one folder.
 # Run manually (Actions tab -> "Desktop app (Windows)" -> Run workflow), or push a tag like v0.2.0
 # to also publish it as a GitHub Release.
 on:
@@ -42,7 +42,7 @@ jobs:
       - name: Smoke test (start app, check health, recognize a page)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath desktop/dist/SheetMusicPlayer/SheetMusicPlayer.exe -ArgumentList '--no-browser','--port','8799' -PassThru
+          $p = Start-Process -FilePath desktop/dist/Pauta/Pauta.exe -ArgumentList '--no-browser','--port','8799' -PassThru
           Start-Sleep -Seconds 10
           Invoke-RestMethod http://localhost:8799/health
           $index = Invoke-WebRequest http://localhost:8799/ -UseBasicParsing
@@ -55,21 +55,21 @@ jobs:
       - name: Zip
         shell: pwsh
         run: |
-          Copy-Item desktop/README-desktop.txt desktop/dist/SheetMusicPlayer/README.txt
-          Copy-Item LICENSE desktop/dist/SheetMusicPlayer/LICENSE.txt
-          Copy-Item THIRD_PARTY_NOTICES.md desktop/dist/SheetMusicPlayer/THIRD_PARTY_NOTICES.md
-          Compress-Archive -Path desktop/dist/SheetMusicPlayer -DestinationPath SheetMusicPlayer-windows.zip -CompressionLevel Optimal
-          "{0:N0} MB" -f ((Get-Item SheetMusicPlayer-windows.zip).Length / 1MB)
+          Copy-Item desktop/README-desktop.txt desktop/dist/Pauta/README.txt
+          Copy-Item LICENSE desktop/dist/Pauta/LICENSE.txt
+          Copy-Item THIRD_PARTY_NOTICES.md desktop/dist/Pauta/THIRD_PARTY_NOTICES.md
+          Compress-Archive -Path desktop/dist/Pauta -DestinationPath Pauta-windows.zip -CompressionLevel Optimal
+          "{0:N0} MB" -f ((Get-Item Pauta-windows.zip).Length / 1MB)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SheetMusicPlayer-windows
-          path: SheetMusicPlayer-windows.zip
+          name: Pauta-windows
+          path: Pauta-windows.zip
           retention-days: 30
 
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: SheetMusicPlayer-windows.zip
+          files: Pauta-windows.zip
           generate_release_notes: true

@@ -163,7 +163,7 @@ export async function startBackgroundSupport(file: File, label: string, onCancel
   const originalTitle = document.title;
   return {
     progress(text: string) {
-      if (active) document.title = `⏳ ${text} · Sheet Music Player`;
+      if (active) document.title = `⏳ ${text} · Pauta`;
     },
     status(text: string) {
       if (active) notifier.update(text);
@@ -187,7 +187,7 @@ async function notify(outcome: 'done' | 'failed', message: string) {
   if (!notificationsSupported() || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker.ready; // Android only allows notifications via the service worker
-    await reg.showNotification(outcome === 'done' ? 'Sheet music ready' : 'Reading sheet music failed', {
+    await reg.showNotification(outcome === 'done' ? 'Pauta · sheet music ready' : 'Pauta · reading sheet music failed', {
       body: message,
       icon: icon(),
       tag: 'smp-ocr',

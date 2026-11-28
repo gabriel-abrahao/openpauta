@@ -124,7 +124,7 @@ with sync_playwright() as p:
 
     # 7. no lyrics → neutral message
     pg.click("text=‹ Library")
-    open_score(pg, "Flute, Cello")
+    open_score(pg, "Flute")
     view_lyrics(pg)
     check(pg.text_content(".lyrics-empty") == "No lyrics in this score yet.", f"no-lyrics message: {pg.text_content('.lyrics-lines')!r}")
     view_lyrics(pg, False)
