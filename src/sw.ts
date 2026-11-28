@@ -95,9 +95,21 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// "Sheet music ready" notification: bring the app back to the front.
+// OCR notifications: "Cancel" on the progress one asks the app to stop the job;
+// tapping any of them brings the app back to the front.
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
+  if (event.action === 'cancel-ocr') {
+    event.notification.close();
+    event.waitUntil(
+      (async () => {
+        const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const w of wins) w.postMessage({ type: 'cancel-ocr' });
+      })(),
+    );
+    return;
+  }
+  // The progress notification stays while the job runs (it is removed when the job ends).
+  if ((event.notification.data as { kind?: string } | null)?.kind !== 'ocr-progress') event.notification.close();
   const url = (event.notification.data as { url?: string } | null)?.url ?? self.registration.scope;
   event.waitUntil(
     (async () => {

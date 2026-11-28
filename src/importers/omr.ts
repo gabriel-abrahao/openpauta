@@ -23,7 +23,7 @@ function backgroundNote(): HTMLElement {
     'The screen stays on while reading. If you switch apps, Android may pause it; it continues when you return (or offers to resume).',
   );
   if (notificationsSupported()) {
-    if (Notification.permission === 'granted') note.append(h('div', {}, '🔔 You will get a notification when it is done.'));
+    if (Notification.permission === 'granted') note.append(h('div', {}, '🔔 Progress is shown in a notification; you will be notified when it is done.'));
     else if (Notification.permission === 'default') {
       const b = h('button', { class: 'link-btn' }, '🔔 Notify me when done');
       b.addEventListener('click', async () => {
@@ -118,7 +118,8 @@ async function importViaServer(file: File, base: string): Promise<ImportResult> 
     onCancel: () => ctrl.abort(),
     extra: backgroundNote(),
   });
-  const bg = await startBackgroundSupport(file, label(file, meta));
+  const bg = await startBackgroundSupport(file, label(file, meta), () => ctrl.abort());
+  panel.onSummary = (t) => bg.status(t);
   bg.progress('Reading sheet music');
   let outcome: 'done' | 'failed' | 'cancelled' = 'failed';
   let message = '';
@@ -175,7 +176,8 @@ async function importLocally(file: File): Promise<ImportResult> {
     onCancel: cancelLocalOcr,
     extra: backgroundNote(),
   });
-  const bg = await startBackgroundSupport(file, label(file, meta));
+  const bg = await startBackgroundSupport(file, label(file, meta), cancelLocalOcr);
+  panel.onSummary = (t) => bg.status(t);
   let outcome: 'done' | 'failed' | 'cancelled' = 'failed';
   let message = '';
   try {

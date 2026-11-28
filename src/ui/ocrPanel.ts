@@ -113,6 +113,8 @@ export class OcrPanel {
   private dl = { loaded: 0, total: 0, t0: 0, l0: 0 };
   private timer: number;
   private lastDetail = '';
+  /** Called with the one-line summary (same text as the collapsed panel) whenever it is refreshed. */
+  onSummary?: (text: string) => void;
 
   constructor(
     title: string,
@@ -293,6 +295,7 @@ export class OcrPanel {
     const pct = this.bar.style.width && !this.barWrap.classList.contains('indeterminate') ? ` · ${this.bar.style.width}` : '';
     const short = (this.detail.textContent ?? '').split(' · ')[0];
     this.mini.textContent = `${short}${pct}${isFinite(eta) ? ` · ${fmtDuration(eta)} left` : ''}`;
+    this.onSummary?.(this.mini.textContent);
   }
 
   close() {

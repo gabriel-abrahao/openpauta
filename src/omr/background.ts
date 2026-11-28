@@ -4,7 +4,8 @@
  * - a Web Lock held for the whole job (Chrome avoids freezing pages that hold one);
  * - the job is saved, so if Android kills the app it can be resumed on the next launch;
  * - progress in the document title (visible in the app switcher);
- * - an optional notification when it finishes while the app is in the background.
+ * - a silent, self-replacing progress notification while it runs (if notifications are allowed),
+ *   replaced by a "ready"/"failed" notification when it finishes while the app is in the background.
  */
 import { db } from '../library/db';
 
@@ -22,6 +23,8 @@ interface WakeLockSentinelLike {
 
 export interface BackgroundHandle {
   progress(text: string): void;
+  /** One-line progress summary for the system notification (throttled, only sent when it changes). */
+  status(text: string): void;
   finish(outcome: 'done' | 'failed' | 'cancelled', message: string): Promise<void>;
 }
 
@@ -48,7 +51,88 @@ export async function enableNotifications(): Promise<boolean> {
   return (await Notification.requestPermission()) === 'granted';
 }
 
-export async function startBackgroundSupport(file: File, label: string): Promise<BackgroundHandle> {
+export const PROGRESS_TAG = 'ocr-progress';
+const PROGRESS_MIN_MS = 3000;
+const icon = () => new URL('icons/icon-192.png', document.baseURI).href;
+const canNotify = () => notificationsSupported() && Notification.permission === 'granted';
+
+async function closeProgress(): Promise<void> {
+  if (!notificationsSupported()) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    for (const n of (await reg?.getNotifications({ tag: PROGRESS_TAG })) ?? []) n.close();
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * A progress notification left behind when the browser was killed mid-job is stale:
+ * clear it on the next app start (the library then offers to resume the job).
+ */
+export function clearStaleProgressNotification(): void {
+  if (runningHere === 0) void closeProgress();
+}
+
+/** Progress notification: one per job (fixed tag, so updates replace it), silent, at most every few seconds. */
+function progressNotifier(label: string, onCancel?: () => void) {
+  let chain: Promise<unknown> = Promise.resolve();
+  let latest = '';
+  let shown = '';
+  let shownAt = 0;
+  let timer = 0;
+  let stopped = false;
+  const send = () => {
+    timer = 0;
+    if (stopped || latest === shown || !canNotify()) return;
+    shown = latest;
+    shownAt = Date.now();
+    const body = latest;
+    chain = chain.then(async () => {
+      if (stopped) return;
+      try {
+        const reg = await navigator.serviceWorker.ready; // Android only allows notifications via the service worker
+        if (stopped) return;
+        await reg.showNotification(`Reading sheet music… — ${label.replace(/^"|"$/g, '')}`, {
+          body,
+          icon: icon(),
+          tag: PROGRESS_TAG,
+          silent: true,
+          renotify: false,
+          requireInteraction: false,
+          data: { url: location.href, kind: PROGRESS_TAG },
+          ...(onCancel ? { actions: [{ action: 'cancel-ocr', title: 'Cancel' }] } : {}),
+        } as NotificationOptions);
+      } catch {
+        /* ignore */
+      }
+    });
+  };
+  const onMessage = (e: MessageEvent) => {
+    if ((e.data as { type?: string } | null)?.type === 'cancel-ocr' && !stopped) onCancel?.();
+  };
+  if (onCancel && notificationsSupported()) navigator.serviceWorker.addEventListener('message', onMessage);
+  return {
+    update(text: string) {
+      if (stopped || !text) return;
+      latest = text;
+      if (latest === shown || timer) return;
+      const wait = shownAt + PROGRESS_MIN_MS - Date.now();
+      if (wait <= 0) send();
+      else timer = window.setTimeout(send, wait);
+    },
+    /** Stop updating and remove the notification (waits for an update in flight). */
+    async stop() {
+      stopped = true;
+      clearTimeout(timer);
+      if (onCancel && notificationsSupported()) navigator.serviceWorker.removeEventListener('message', onMessage);
+      await chain;
+      await closeProgress();
+    },
+  };
+}
+
+export async function startBackgroundSupport(file: File, label: string, onCancel?: () => void): Promise<BackgroundHandle> {
   // Save the job first (if the app is killed, the next launch offers to resume).
   await db.kv.put({ key: JOB_KEY, value: { file, label, startedAt: Date.now() } satisfies SavedJob }).catch(() => {});
 
@@ -75,10 +159,14 @@ export async function startBackgroundSupport(file: File, label: string): Promise
     /* unsupported */
   }
 
+  const notifier = progressNotifier(label, onCancel);
   const originalTitle = document.title;
   return {
     progress(text: string) {
       if (active) document.title = `⏳ ${text} · Sheet Music Player`;
+    },
+    status(text: string) {
+      if (active) notifier.update(text);
     },
     async finish(outcome, message) {
       if (!active) return;
@@ -89,6 +177,7 @@ export async function startBackgroundSupport(file: File, label: string): Promise
       releaseLock?.();
       document.title = originalTitle;
       await db.kv.delete(JOB_KEY).catch(() => {});
+      await notifier.stop();
       if (outcome !== 'cancelled' && document.visibilityState === 'hidden') await notify(outcome, message);
     },
   };
@@ -100,7 +189,7 @@ async function notify(outcome: 'done' | 'failed', message: string) {
     const reg = await navigator.serviceWorker.ready; // Android only allows notifications via the service worker
     await reg.showNotification(outcome === 'done' ? 'Sheet music ready' : 'Reading sheet music failed', {
       body: message,
-      icon: new URL('icons/icon-192.png', document.baseURI).href,
+      icon: icon(),
       tag: 'smp-ocr',
       data: { url: location.href },
     });
