@@ -15,6 +15,7 @@ import {
   secondsPerPage,
 } from '../omr/local';
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
+import { runSpeedTest } from './speedTest';
 import { askCombine } from './combineSheet';
 import { isImage, isPagesBundle, isPdf } from '../omr/pages';
 import { BACKUP_EXT, download, exportLibrary, importLibrary, isBackupFile } from '../storage/backup';
@@ -374,6 +375,15 @@ export function renderLibrary(root: HTMLElement): () => void {
     ),
     localStatus,
     localActions,
+    canRunLocalOcr()
+      ? h(
+          'div',
+          { class: 'sheet-ctrl wrap', style: 'justify-content:flex-end;margin-top:6px' },
+          h('span', { class: 'faint', style: 'font-size:.85rem;margin-right:auto' }, 'Speed test:'),
+          h('button', { class: 'btn', onclick: () => { openSettings(false); void runSpeedTest('small'); } }, 'Small (4 bars)'),
+          h('button', { class: 'btn', onclick: () => { openSettings(false); void runSpeedTest('page'); } }, 'Real page'),
+        )
+      : null,
   );
   // ---------- Storage ----------
   const storageStatus = h('div', { class: 'ocr-status' }, '');
