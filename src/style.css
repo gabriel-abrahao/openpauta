@@ -7,6 +7,9 @@
   --accent: #f2b84b;
   --danger: #c0392b;
   --radius: 12px;
+  /* Docked piano keyboard: its height, and how much fixed UI must stay clear of the bottom. */
+  --piano-h: clamp(120px, 33dvh, 340px);
+  --dock: 0px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -46,6 +49,7 @@ body { margin: 0; min-height: 100dvh; }
   border: 1px solid var(--line); background: var(--paper); font: inherit; margin-bottom: 14px;
 }
 .score-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.score-list > li { min-width: 0; } /* long file names must not widen the card */
 .score-card {
   display: flex; align-items: center; gap: 10px; padding: 14px 10px 14px 16px;
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
@@ -61,14 +65,14 @@ body { margin: 0; min-height: 100dvh; }
 .empty { text-align: center; padding: 40px 16px; background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius); }
 
 .drop-overlay {
-  display: none; position: fixed; inset: 12px; z-index: 50; border: 3px dashed var(--accent);
+  display: none; position: fixed; inset: 12px 12px calc(12px + var(--dock)); z-index: 50; border: 3px dashed var(--accent);
   border-radius: 20px; background: rgba(31,42,68,.85); color: #fff; font-size: 1.3rem;
   align-items: center; justify-content: center; pointer-events: none;
 }
 .dragging .drop-overlay { display: flex; }
 
 #toast {
-  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 100;
+  position: fixed; left: 50%; bottom: calc(20px + var(--dock) + env(safe-area-inset-bottom)); z-index: 100;
   transform: translate(-50%, 20px); opacity: 0; transition: .2s;
   max-width: min(92vw, 560px); padding: 10px 16px; border-radius: 10px;
   background: var(--ink); color: #fff; font-size: .9rem; pointer-events: none;
@@ -152,7 +156,7 @@ body { margin: 0; min-height: 100dvh; }
 .ocr-facts { margin: 4px 0 6px; padding-left: 18px; font-size: .92rem; line-height: 1.45; }
 .ocr-facts li { margin: 6px 0; }
 .ocr-panel {
-  position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(12px + var(--dock) + env(safe-area-inset-bottom));
   max-width: 520px; margin: 0 auto; padding: 14px 16px;
   background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18);
 }
@@ -213,3 +217,58 @@ body { margin: 0; min-height: 100dvh; }
 .menu-item { text-align: left; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); font: inherit; color: var(--ink); cursor: pointer; }
 .menu-item.danger { color: var(--danger); }
 .menu-item.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* Piano keyboard */
+html.piano-docked { --dock: var(--piano-h); }
+/* Docked: the app gets the space above the keyboard (nothing is covered). */
+html.piano-docked #app { height: calc(100dvh - var(--dock)); min-height: 0; overflow-y: auto; }
+html.piano-docked .transport { padding-bottom: 10px; }
+.piano {
+  position: fixed; left: 0; right: 0; bottom: 0; height: var(--piano-h); z-index: 30;
+  display: flex; flex-direction: column; background: #20232b; color: #fff;
+  padding: 0 0 env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none;
+  box-shadow: 0 -4px 16px rgba(0,0,0,.18);
+}
+.piano[hidden] { display: none; }
+.piano-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.piano-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px; }
+.piano-btn {
+  min-width: 34px; height: 30px; padding: 0 6px; border: 0; border-radius: 8px;
+  background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: .95rem; line-height: 1; cursor: pointer;
+}
+.piano-btn:active { background: rgba(255,255,255,.25); }
+.piano-range { font-size: .78rem; opacity: .85; padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.piano-spacer { flex: 1; }
+.piano-body { position: relative; flex: 1; min-height: 0; display: flex; padding: 0 3px 3px; }
+.piano-keys { position: relative; flex: 1; touch-action: none; overscroll-behavior: contain; }
+.pkey { position: absolute; top: 0; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; }
+.pkey.white { height: 100%; background: #fff; border: 1px solid #2a2a2a; border-radius: 0 0 6px 6px; z-index: 1; }
+.pkey.black { height: 60%; background: #15171c; border: 1px solid #000; border-radius: 0 0 4px 4px; z-index: 2; }
+.pkey-label { pointer-events: none; font-size: .7rem; font-weight: 600; color: #555; padding-bottom: 6px; white-space: nowrap; }
+.pkey.black .pkey-label { color: #cfd3dc; font-size: .55rem; padding-bottom: 4px; }
+.piano-keys.narrow .pkey.black .pkey-label { display: none; }
+.piano-keys.tiny .pkey.white .pkey-label { font-size: .5rem; }
+.pkey.white.pressed { background: #ffe6a0; }
+.pkey.black.pressed { background: #8a6a12; }
+.pkey.lit { background: var(--lit) !important; }
+.pkey.lit .pkey-label { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.piano-edge {
+  position: absolute; top: 0; bottom: 3px; width: 22px; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: rgba(20,22,28,.72); color: #fff; font-size: .7rem;
+}
+.piano-edge.left { left: 3px; border-radius: 0 6px 6px 0; }
+.piano-edge.right { right: 3px; border-radius: 6px 0 0 6px; }
+.piano-edge[hidden] { display: none; }
+.piano-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255,255,255,.6); }
+/* Full screen (landscape). */
+.piano.full { top: 0; height: auto; z-index: 95; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.piano.full .pkey-label { font-size: .85rem; }
+/* Portrait window without orientation lock: turn the keyboard sideways (inner wrapper). */
+.piano.full.rotated .piano-inner {
+  position: absolute; top: 0; left: 0; width: 100vh; height: 100vw;
+  transform-origin: top left; transform: translateX(100vw) rotate(90deg);
+}
+.piano .sheet, .piano-sheet { color: var(--ink); }
+.piano-toggle[aria-pressed='true'] { background: rgba(255,255,255,.2); }
+.ms-btn.piano-on { color: #fff; }

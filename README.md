@@ -67,3 +67,11 @@ The AGPL is required because the OCR engine [homr](https://github.com/liebharc/h
 Its model weights were partly trained on a dataset licensed for non-commercial use only (Camera-PrIMuS),
 so commercial use of the OCR feature is not recommended. Third-party components and their licenses:
 `THIRD_PARTY_NOTICES.md`.
+
+## Piano keyboard
+Tap **🎹** in the top bar (library or score). The keyboard docks at the bottom third of the screen and
+everything else moves above it; **⤢** switches to a full-screen landscape keyboard (on phones without
+orientation lock it is turned sideways), **⤡** docks it again. Keys are labelled C4… (middle C = C4).
+**« ‹ › »** shift by an octave / a key; **⚙** sets the number of white keys and the starting note.
+While a score plays, keys light up in each track's colour; choose the tracks with the **🎹** buttons in the
+track menu (🎚). Transposition is applied. On a computer, keys A W S E D F T G Y H U J K… play from the first C.

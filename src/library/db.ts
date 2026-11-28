@@ -12,6 +12,8 @@ export interface ScorePrefs {
   speed?: number;
   muted?: number[];
   solo?: number[];
+  /** Tracks that light up the piano keyboard during playback (undefined = all audible tracks). */
+  pianoTracks?: number[];
   metronome?: boolean;
   countIn?: boolean;
   /** User-chosen track names by track index (the MusicXML itself is not changed). */

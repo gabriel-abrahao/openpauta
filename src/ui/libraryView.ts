@@ -16,6 +16,7 @@ import {
 } from '../omr/local';
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
 import { runSpeedTest } from './speedTest';
+import { pianoButton } from './piano';
 import { openScoreMenu } from './scoreMenu';
 import { discardInterruptedJob, getInterruptedJob } from '../omr/background';
 import { askCombine } from './combineSheet';
@@ -569,6 +570,7 @@ export function renderLibrary(root: HTMLElement): () => void {
       'header',
       { class: 'topbar' },
       h('h1', {}, 'Library'),
+      pianoButton(),
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
     ),

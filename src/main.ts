@@ -4,6 +4,7 @@ import { renderScore } from './ui/scoreView';
 import { requestPersistentStorage } from './storage/persistence';
 import { syncFolder } from './storage/folder';
 import { setupPwa } from './pwa';
+import { piano } from './ui/piano';
 
 const root = document.getElementById('app')!;
 let cleanup: (() => void) | null = null;
@@ -17,6 +18,8 @@ function route() {
   window.scrollTo(0, 0);
 }
 
+// The keyboard lives outside the views, so it stays open when switching screens.
+piano.mount();
 window.addEventListener('hashchange', route);
 route();
 // Keep the library and OCR engine safe from automatic cleanup (decided by the browser).

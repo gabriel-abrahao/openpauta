@@ -4,6 +4,7 @@ import { openExportSheet } from './exportImages';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
 import { h, toast } from './dom';
+import { piano, pianoButton, trackColor } from './piano';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -112,7 +113,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   const scrim = h('div', { class: 'scrim', hidden: true });
 
   root.replaceChildren(
-    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, menuBtn),
+    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, pianoButton(), menuBtn),
     h('main', { class: 'score-page' }, status, viewport),
     transport,
     scrim,
@@ -187,6 +188,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
           renamed
             ? h('button', { class: 'icon-btn small', title: `Back to "${originalNames[i]}"`, 'aria-label': `Reset name of ${trackLabel(i)}`, onclick: () => renameTrack(i, '') }, '↺')
             : null,
+          pianoToggle(i),
           toggle('muted', 'Mute', muted.has(i), 'mute'),
           toggle('solo', 'Solo', solo.has(i), 'solo'),
         );
@@ -220,6 +222,48 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       ...(resetRow ? [resetRow] : []),
       h('li', { class: 'mixer-hint faint' }, 'Tap a name to rename it.'),
     );
+  }
+
+  // ---------- piano keyboard: which tracks light it up ----------
+  /**
+   * Semitones to add to played MIDI keys so the keyboard shows the pitch you hear:
+   * alphaTab's synth applies our transposition (settings.notation.transpositionPitches)
+   * per channel at note-on, after the midiEventsPlayed events are reported.
+   */
+  function transposeShift(): number {
+    return prefs.transpose ?? 0;
+  }
+  /** Default: every track you can hear. */
+  function pianoTracks(): Set<number> {
+    if (!score) return new Set();
+    if (prefs.pianoTracks) return new Set(prefs.pianoTracks);
+    const muted = new Set(prefs.muted ?? []);
+    const solo = new Set(prefs.solo ?? []);
+    return new Set(score.tracks.map((t) => t.index).filter((i) => (solo.size ? solo.has(i) : !muted.has(i))));
+  }
+  function pianoToggle(i: number): HTMLElement {
+    const on = pianoTracks().has(i);
+    const b = h(
+      'button',
+      {
+        class: `ms-btn piano-track${on ? ' piano-on' : ''}`,
+        'aria-pressed': String(on),
+        'aria-label': `Show ${trackLabel(i)} on the piano`,
+        title: 'Light up the piano keyboard for this track',
+        style: on ? `background:${trackColor(i)};border-color:${trackColor(i)}` : `border-color:${trackColor(i)}`,
+        onclick: () => {
+          const s = pianoTracks();
+          if (s.has(i)) s.delete(i);
+          else s.add(i);
+          prefs.pianoTracks = [...s].sort((a, b) => a - b);
+          piano.clearPlayback();
+          drawMixer();
+          persist();
+        },
+      },
+      '🎹',
+    );
+    return b;
   }
 
   // ---------- track names ----------
@@ -374,6 +418,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
         api.updateSettings();
         api.render();
         if (api.isReadyForPlayback) api.loadMidiForScore(); // regenerate MIDI at the new pitch
+        piano.clearPlayback();
       }
     }
     if (!initial) persist();
@@ -499,13 +544,31 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       applyMixer();
       applyClicks();
     });
+    // Light the piano keys for the selected tracks while playing.
+    a.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.NoteOn, alphaTab.midi.MidiEventType.NoteOff];
+    a.midiEventsPlayed.on((e) => {
+      if (!piano.state.open) return;
+      const show = pianoTracks();
+      const shift = transposeShift();
+      for (const ev of e.events) {
+        if (!show.has(ev.track)) continue;
+        const n = ev as unknown as { noteKey: number; noteVelocity?: number; data2?: number };
+        const midi = n.noteKey + shift;
+        if (midi < 0 || midi > 127) continue;
+        const velocity = n.data2 ?? n.noteVelocity ?? 1;
+        if (ev.type === alphaTab.midi.MidiEventType.NoteOn && velocity > 0) piano.playbackOn(ev.track, midi);
+        else piano.playbackOff(ev.track, midi);
+      }
+    });
     a.playerStateChanged.on((e) => {
       const playing = e.state === alphaTab.synth.PlayerState.Playing;
+      if (!playing) piano.clearPlayback();
       playBtn.textContent = playing ? '❚❚' : '▶';
       playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       playBtn.classList.toggle('playing', playing);
     });
     a.playerPositionChanged.on((e) => {
+      if (e.isSeek) piano.clearPlayback();
       timeEl.textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`;
       if (!seeking) {
         seekBar.max = String(Math.max(1, e.endTick));
@@ -519,6 +582,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
 
   return () => {
     disposed = true;
+    piano.clearPlayback();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keydown', onEsc);
     api?.destroy();
