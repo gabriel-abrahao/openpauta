@@ -56,35 +56,48 @@ def syllables(parts):
     return by_verse
 
 
+def _best_part(g, oc):
+    best, br = None, -1.0
+    for o in oc:
+        r = difflib.SequenceMatcher(None, [m for m, _ in g], [m for m, _ in o], autojunk=False).ratio()
+        if r > br:
+            best, br = o, r
+    return best
+
+
 def score(gt_path, ocr_path):
+    """Per voice: each ground-truth part with lyrics is paired with the OCR part whose pitches match best.
+    recall/precision compare that part's syllables (per verse, in order); OCR syllables in parts not paired
+    with any lyric part count against precision."""
     gt, oc = part_notes(gt_path), part_notes(ocr_path)
-    gs, os_ = syllables(gt), syllables(oc)
     tp = n_gt = n_oc = 0
-    for v in set(gs) | set(os_):
-        a, b = gs.get(v, []), os_.get(v, [])
-        sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
-        tp += sum(bl.size for bl in sm.get_matching_blocks())
-        n_gt += len(a)
-        n_oc += len(b)
-    # alignment: per GT part with lyrics, best OCR part by pitch similarity
     ok = tot = 0
+    used = set()
     for g in gt:
         if not any(ly for _, ly in g):
             continue
-        best, br = None, -1
-        for o in oc:
-            r = difflib.SequenceMatcher(None, [m for m, _ in g], [m for m, _ in o], autojunk=False).ratio()
-            if r > br:
-                best, br = o, r
-        if best is None:
+        o = _best_part(g, oc)
+        if o is None:
+            n_gt += sum(len(ly) for _, ly in g)
             continue
-        sm = difflib.SequenceMatcher(None, [m for m, _ in g], [m for m, _ in best], autojunk=False)
+        used.add(id(o))
+        gs, os_ = syllables([g]), syllables([o])
+        for v in set(gs) | set(os_):
+            a, b = gs.get(v, []), os_.get(v, [])
+            sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+            tp += sum(bl.size for bl in sm.get_matching_blocks())
+            n_gt += len(a)
+            n_oc += len(b)
+        sm = difflib.SequenceMatcher(None, [m for m, _ in g], [m for m, _ in o], autojunk=False)
         for bl in sm.get_matching_blocks():
             for k in range(bl.size):
-                gl, ol = g[bl.a + k][1], best[bl.b + k][1]
+                gl, ol = g[bl.a + k][1], o[bl.b + k][1]
                 for v, t in gl.items():
                     tot += 1
                     ok += ol.get(v) == t
+    for o in oc:  # syllables in parts that have no lyrics in the ground truth
+        if id(o) not in used:
+            n_oc += sum(len(ly) for _, ly in o)
     return {
         "recall": tp / max(1, n_gt),
         "precision": tp / max(1, n_oc),

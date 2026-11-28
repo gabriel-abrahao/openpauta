@@ -50,6 +50,8 @@ class Token:
     x: float  # centre
     hyphen_after: bool = False  # the word continues on the next syllable
     hyphen_before: bool = False
+    x0: float = 0.0  # left/right edge (estimated)
+    x1: float = 0.0
 
 
 @dataclass
@@ -108,6 +110,35 @@ def _get_reader():
 
 _DYNAMICS = re.compile(r"^(p{1,4}|f{1,4}|m[pf]|sf+z?|sfp|fp|rf+z?|cresc\.?|dim\.?|decresc\.?|rit\.?|rall\.?|a tempo)$", re.I)
 _CHORD = re.compile(r"^(N\.?C\.?|[A-H](#|b|♯|♭|is|es)?(m|maj|min|dim|aug|sus|add|°|ø|\+)?\d{0,2}(sus\d?|add\d+|b\d+|#\d+)*(/[A-H](#|b|♯|♭)?)?)$")
+# Performance instructions printed near the staff (italic text). A line is dropped when most of its
+# words are such terms and at least one is unmistakably musical (common words like "a", "la", "come"
+# also occur in lyrics).
+_EXPRESSION_STRONG = {
+    "molto", "tranquillo", "sempre", "melodia", "marcata", "marcato", "legato", "legatissimo", "dolce",
+    "espressivo", "espress", "cantabile", "allegro", "allegretto", "andante", "andantino", "adagio",
+    "moderato", "lento", "largo", "larghetto", "presto", "vivace", "grazioso", "ritardando", "rallentando",
+    "accelerando", "crescendo", "diminuendo", "decrescendo", "morendo", "smorzando", "sostenuto", "tenuto",
+    "simile", "accompagnamento", "accompagnamente", "langsam", "ruhig", "mässig", "mäßig", "lebhaft", "innig",
+    "bewegt", "tempo", "rit", "ritard", "rall", "accel", "cresc", "dim", "poco", "più", "piu", "meno", "unis",
+    "div", "tutti", "leggiero", "leggero", "agitato", "maestoso", "animato", "rubato", "pesante", "giocoso",
+    "semplice", "misterioso", "calando", "perdendosi", "slowly", "gently", "freely", "lively", "moderately",
+    "bossa", "swing", "ad", "lib", "fine", "coda", "segno",
+}
+_EXPRESSION_WEAK = {"a", "al", "la", "il", "e", "ed", "con", "come", "ma", "non", "troppo", "assai", "sotto",
+                    "voce", "mezza", "quasi", "the", "with", "and", "sehr", "nicht", "zu", "etwas", "und", "mit",
+                    "nova", "quick", "slow", "tempo", "primo", "i", "ii"}
+
+
+def _is_expression_line(words: list[str]) -> bool:
+    ws = [re.sub(r"[^\w]", "", w.lower()) for w in words]
+    ws = [w for w in ws if w]
+    if not ws or len(ws) > 6:
+        return False
+    strong = sum(w in _EXPRESSION_STRONG for w in ws)
+    known = sum(w in _EXPRESSION_STRONG or w in _EXPRESSION_WEAK for w in ws)
+    return strong >= 1 and known >= 0.6 * len(ws)
+
+
 _NOISE = re.compile(r"^[\W\d_]+$")  # only digits/punctuation: bar numbers, noteheads read as 0, page numbers
 
 
@@ -118,7 +149,8 @@ def _is_chord_line(words: list[str]) -> bool:
 
 def read_text(image) -> list[tuple[str, list[tuple[str, float, float]], float, float]]:
     """All text lines on the page: (text, [(word, x_left, x_right)], y_centre, height)."""
-    r = _get_reader()(image, return_word_box=True)
+    # flags are sticky inside RapidOCR (gap reads switch detection off), so always pass them
+    r = _get_reader()(image, use_det=True, use_cls=True, use_rec=True, return_word_box=True)
     out = []
     if r.boxes is None:
         return out
@@ -134,6 +166,7 @@ def read_text(image) -> list[tuple[str, list[tuple[str, float, float]], float, f
     return out
 
 
+_NON_LATIN = re.compile(r"[^\u0000-\u024F\u1E00-\u1EFF\u2018-\u201F]")  # Latin, accents, quotes only
 _SPLIT = re.compile(r"(-+|–|—|_+)")
 
 
@@ -158,8 +191,10 @@ def tokenize(words: list[tuple[str, float, float]]) -> list[Token]:
             text = p.strip()
             if text == "0" and pending_hyphen:  # the syllable "o" read as a zero ("mel - o - dies")
                 text = "o"
+            if text and _NON_LATIN.search(text):
+                text = ""
             if text and not _NOISE.match(text) and not _DYNAMICS.match(text):
-                tokens.append(Token(text, pos + w / 2, hyphen_before=pending_hyphen))
+                tokens.append(Token(text, pos + w / 2, hyphen_before=pending_hyphen, x0=pos, x1=pos + w))
             pending_hyphen = False
             pos += w
     return tokens
@@ -182,7 +217,7 @@ def _lines_for_staff(staff: StaffBox, next_top: float, texts) -> list[Line]:
         # keep only the characters inside the staff's width (instrument names / bar numbers stick out left)
         chars = [c for c in chars if c[1] >= staff.x0 - 0.5 * staff.unit]
         words = txt.split()
-        if _is_chord_line(words):
+        if _is_chord_line(words) or _is_expression_line(words):
             continue
         cands.append((y, h, chars))
     # group fragments into lines by y
@@ -193,12 +228,15 @@ def _lines_for_staff(staff: StaffBox, next_top: float, texts) -> list[Line]:
             lines[-1].tokens.extend(tokenize(chars))
             continue
         lines.append(Line(y, h, tokenize(chars)))
+    # Stray fragments (a hairpin or stem read as "e", "d.") are much shorter than real lyric lines:
+    # keep lines with at least ~a third of the tokens of the fullest line.
+    for ln in lines:
+        ln.tokens = [t for t in ln.tokens if t.text]
+    most = max((len(ln.tokens) for ln in lines), default=0)
+    lines = [ln for ln in lines if ln.tokens and len(ln.tokens) >= max(1 if most <= 2 else 2, 0.35 * most)]
     # lyrics start close below the staff, verses follow each other closely; stop at a big gap
     out: list[Line] = []
     for ln in lines:
-        ln.tokens = [t for t in ln.tokens if t.text]
-        if not ln.tokens:
-            continue
         limit = (staff.y1 + 6 * staff.unit) if not out else (out[-1].y + 2.2 * max(ln.height, out[-1].height))
         if ln.y > limit:
             break
@@ -282,6 +320,54 @@ def _insert_lyric(note: ET.Element, verse: int, t: Token) -> None:
     note.insert(idx, ly)
 
 
+_SYLLABLE = re.compile(r"[^\W\d_]+(['’][^\W\d_]+)?[,.;:!?]*-?")
+MAX_GAP_READS = 80  # per page; each is a recognition-only call (~10-50 ms)
+_gap_reads = 0
+
+
+def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image) -> None:
+    """The text detector sometimes misses a short syllable (next to a stem, slur or hairpin). Where a
+    note inside the line's span has no syllable nearby, read just that spot with the recognizer."""
+    global _gap_reads
+    if not ln.tokens or image is None:
+        return
+    toks = sorted(ln.tokens, key=lambda t: t.x)
+    lo, hi = toks[0].x0 - 3 * unit, toks[-1].x1 + 3 * unit
+    h = max(ln.height, 1.6 * unit)
+    y0, y1 = int(max(0, ln.y - 0.75 * h)), int(min(image.shape[0], ln.y + 0.75 * h))
+    added = []
+    for nx in note_xs:
+        if not (lo <= nx <= hi) or _gap_reads >= MAX_GAP_READS:
+            continue
+        if any(t.x0 - 0.6 * unit <= nx <= t.x1 + 0.6 * unit for t in toks + added):
+            continue
+        left = max([t.x1 for t in toks + added if t.x1 <= nx] + [nx - 3 * unit])
+        right = min([t.x0 for t in toks + added if t.x0 >= nx] + [nx + 3 * unit])
+        a, b = int(max(0, left + 2, nx - 3 * unit)), int(min(image.shape[1], right - 2, nx + 3 * unit))
+        if b - a < unit:
+            continue
+        _gap_reads += 1
+        try:
+            r = _get_reader()(image[y0:y1, a:b], use_det=False, use_cls=False, use_rec=True)
+            txt, score = (r.txts[0], r.scores[0]) if r.txts else ("", 0.0)
+        except Exception:
+            continue
+        txt = (txt or "").strip().lstrip("-–").strip()
+        if score < 0.8 or not _SYLLABLE.fullmatch(txt) or _DYNAMICS.match(txt.rstrip("-")):
+            continue
+        hy = txt.endswith("-")
+        txt = txt.rstrip("-").strip()
+        if not txt:
+            continue
+        added.append(Token(txt, (a + b) / 2, hyphen_after=hy, x0=a, x1=b))
+    if added:
+        ln.tokens = sorted(ln.tokens + added, key=lambda t: t.x)
+        # a gap syllable between two parts of a hyphenated word belongs to that word
+        for i, t in enumerate(ln.tokens):
+            if t in added and i > 0 and ln.tokens[i - 1].hyphen_after:
+                t.hyphen_before = True
+
+
 def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
     """Adds <lyric> elements to the notes of root (in place). Returns the number of syllables placed."""
     staves = [(si, k, st) for si, sys_ in enumerate(systems) for k, st in enumerate(sys_)]
@@ -311,8 +397,11 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
                 best, bd = i, d
         if best is not None and bd < (staves[best][2].y1 - staves[best][2].y0) / 2 + 6 * staves[best][2].unit:
             per_staff[best].append((x, note))
+    global _gap_reads
+    _gap_reads = 0
     texts = read_text(image)
     placed = 0
+    staff_lines = []
     for i, (si, k, st) in enumerate(staves):
         notes = sorted(per_staff[i], key=lambda n: n[0])
         if not notes:
@@ -321,7 +410,24 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
         below = [s.y0 for (_, _, s) in staves if s.y0 > st.y1 + st.unit and s.x0 < st.x1 and s.x1 > st.x0]
         next_top = min(below) if below else float("inf")
         lines = _lines_for_staff(st, next_top, texts)
-        for verse, ln in enumerate(lines, start=1):
+        staff_lines.append((st, notes, lines))
+    # Verse numbers from the height below the staff rather than the order: a verse that only starts
+    # later in a line (e.g. verse 2 of a chorale under the last notes) must not become verse 1.
+    firsts = [(ls[0].y - st.y1) / st.unit for st, _, ls in staff_lines if ls]
+    gaps = [(ls[k + 1].y - ls[k].y) / st.unit for st, _, ls in staff_lines for k in range(len(ls) - 1)]
+    first_off = float(np.median(firsts)) if firsts else 0.0
+    spacing = float(np.median(gaps)) if gaps else 0.0
+    for st, notes, lines in staff_lines:
+        numbered = []
+        for k, ln in enumerate(lines):
+            v = k + 1
+            if spacing > 0.5:
+                v = max(1, int(round(((ln.y - st.y1) / st.unit - first_off) / spacing)) + 1)
+            if numbered and v <= numbered[-1][0]:
+                v = numbered[-1][0] + 1
+            numbered.append((v, ln))
+        for verse, ln in numbered:
+            _fill_gaps(ln, [x for x, _ in notes], st.unit, image)
             match = align(ln.tokens, [x for x, _ in notes], st.unit)
             for t, j in zip(ln.tokens, match):
                 if j is not None:
