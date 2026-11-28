@@ -16,7 +16,7 @@ export async function exportLibrary(): Promise<{ blob: Blob; name: string; count
   }
   const zip = zipSync(files, { level: 6 });
   const date = new Date().toISOString().slice(0, 10);
-  return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `sheet-music-library-${date}${BACKUP_EXT}`, count: records.length };
+  return { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `pauta-library-${date}${BACKUP_EXT}`, count: records.length };
 }
 
 export function isBackupFile(file: File): boolean {
@@ -27,7 +27,7 @@ export function isBackupFile(file: File): boolean {
 export async function importLibrary(file: File): Promise<{ added: number; skipped: number }> {
   const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
   const lib = files['library.json'] ? parseJson(strFromU8(files['library.json'])) : null;
-  if (!lib) throw new Error('Not a Sheet Music Player backup');
+  if (!lib) throw new Error('Not a Pauta backup');
   let added = 0;
   let skipped = 0;
   for (const e of lib.scores) {

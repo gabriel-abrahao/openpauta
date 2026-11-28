@@ -93,7 +93,8 @@ with sync_playwright() as p:
     pg.wait_for_selector(".ocr-panel", timeout=30000)
     pg.wait_for_selector(".ocr-panel", state="detached", timeout=900000)
     card = pg.locator(".score-card", has_text="piano-intro").first.inner_text()
-    check("3 tracks: Voice 1, Voice 2, Piano" in card, f"a) OCR piano-intro → 3 tracks ({time.time() - t:.0f}s): {card.splitlines()[1:3]}")
+    tracks = pg.locator(".score-card", has_text="piano-intro").first.locator(".score-tracks").get_attribute("aria-label")
+    check(tracks == "3 tracks: Voice 1, Voice 2, Piano", f"a) OCR piano-intro → 3 tracks ({time.time() - t:.0f}s): {card.splitlines()[1:3]}")
 
     # b) split voices on one staff
     pg.set_input_files("input[type=file]", str(FIX / "split" / "sa-voices.musicxml"))

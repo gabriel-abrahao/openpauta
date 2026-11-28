@@ -301,7 +301,7 @@ function showResult(el: HTMLElement, files: File[], stem: string) {
         if (files.length === 1) return download(files[0], files[0].name);
         const zip: Record<string, Uint8Array> = {};
         for (const f of files) zip[f.name] = new Uint8Array(await f.arrayBuffer());
-        zip['README.txt'] = strToU8('Exported with Sheet Music Player. Rendered with alphaTab (alphatab.net).\n');
+        zip['README.txt'] = strToU8('Exported with Pauta. Rendered with alphaTab (alphatab.net).\n');
         download(new Blob([zipSync(zip, { level: 0 }) as BlobPart], { type: 'application/zip' }), `${stem}.zip`);
       },
     },

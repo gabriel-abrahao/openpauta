@@ -14,6 +14,7 @@ import { download } from '../storage/backup';
 import { musicXmlText } from '../storage/exportScore';
 import { h, toast } from './dom';
 import { piano, trackColor } from './piano';
+import { setCursorVoice } from './voiceColors';
 
 export interface MyVoiceHost {
   api(): alphaTab.AlphaTabApi | null;
@@ -73,8 +74,13 @@ export function createMyVoice(host: MyVoiceHost) {
 
   function updateButton() {
     const on = active();
-    button.textContent = on ? `🎤 ${host.trackLabel(me()!)}` : '🎤';
+    button.replaceChildren(
+      ...(on ? [h('span', { class: 'voice-dot', style: `background:${trackColor(me()!)}`, 'aria-hidden': 'true' }), `🎤 ${host.trackLabel(me()!)}`] : ['🎤']),
+    );
     button.classList.toggle('on', on);
+    if (on) button.style.setProperty('--voice', trackColor(me()!));
+    else button.style.removeProperty('--voice');
+    setCursorVoice(on ? me() : undefined);
     button.setAttribute('aria-label', on ? `My voice: ${host.trackLabel(me()!)}` : 'My voice (off)');
   }
 
@@ -109,20 +115,25 @@ export function createMyVoice(host: MyVoiceHost) {
     if (!s) return false;
     const want = active() && opts().display === 'highlight';
     if (!want && !faded) return false;
-    const grey = new alphaTab.model.Color(150, 150, 150, 140);
+    const grey = new alphaTab.model.Color(150, 146, 136, 140);
+    const hex = parseInt(trackColor(me() ?? 0).slice(1), 16);
+    const mine = new alphaTab.model.Color((hex >> 16) & 255, (hex >> 8) & 255, hex & 255, 255);
     const M = alphaTab.model;
     const barVals = enumValues(M.BarSubElement);
     const beatVals = enumValues(M.BeatSubElement);
     const noteVals = enumValues(M.NoteSubElement);
     for (const t of s.tracks) {
       const fade = want && t.index !== me();
+      // My voice: its notes in my colour (staff lines stay ink). Others: greyed out.
+      const own = want && t.index === me();
       for (const st of t.staves)
         for (const bar of st.bars) {
           bar.style = fade ? styled(() => new M.BarStyle(), barVals, grey) : undefined;
           for (const v of bar.voices)
             for (const beat of v.beats) {
-              beat.style = fade ? styled(() => new M.BeatStyle(), beatVals, grey) : undefined;
-              for (const n of beat.notes) n.style = fade ? styled(() => new M.NoteStyle(), noteVals, grey) : undefined;
+              beat.style = fade ? styled(() => new M.BeatStyle(), beatVals, grey) : own ? styled(() => new M.BeatStyle(), beatVals, mine) : undefined;
+              for (const n of beat.notes)
+                n.style = fade ? styled(() => new M.NoteStyle(), noteVals, grey) : own ? styled(() => new M.NoteStyle(), noteVals, mine) : undefined;
             }
         }
     }
@@ -281,7 +292,7 @@ export function createMyVoice(host: MyVoiceHost) {
     });
     await shareFile(
       file,
-      `"${rec.title}" — my voice: ${voice}. Open the file in Sheet Music Player (${new URL('./', document.baseURI).href}); it selects "${voice}" as My Voice.`,
+      `"${rec.title}" — my voice: ${voice}. Open the file in Pauta (${new URL('./', document.baseURI).href}); it selects "${voice}" as My Voice.`,
     );
   }
 
