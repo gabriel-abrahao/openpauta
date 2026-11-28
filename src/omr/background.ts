@@ -54,6 +54,8 @@ export async function enableNotifications(): Promise<boolean> {
 export const PROGRESS_TAG = 'ocr-progress';
 const PROGRESS_MIN_MS = 3000;
 const icon = () => new URL('icons/icon-192.png', document.baseURI).href;
+/** Monochrome (white on transparent) status-bar icon for Android. */
+const badge = () => new URL('icons/badge-96.png', document.baseURI).href;
 const canNotify = () => notificationsSupported() && Notification.permission === 'granted';
 
 async function closeProgress(): Promise<void> {
@@ -96,6 +98,7 @@ function progressNotifier(label: string, onCancel?: () => void) {
         await reg.showNotification(`Reading sheet music… — ${label.replace(/^"|"$/g, '')}`, {
           body,
           icon: icon(),
+      badge: badge(),
           tag: PROGRESS_TAG,
           silent: true,
           renotify: false,
@@ -190,6 +193,7 @@ async function notify(outcome: 'done' | 'failed', message: string) {
     await reg.showNotification(outcome === 'done' ? 'Pauta · sheet music ready' : 'Pauta · reading sheet music failed', {
       body: message,
       icon: icon(),
+      badge: badge(),
       tag: 'smp-ocr',
       data: { url: location.href },
     });
