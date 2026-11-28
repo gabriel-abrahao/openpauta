@@ -76,6 +76,15 @@ export async function deleteScore(id: string): Promise<void> {
   if (rec) await removeFromFolder(rec).catch(() => {});
 }
 
+/** Rename a score and/or set its subtitle (empty subtitle removes it). */
+export async function updateScoreInfo(id: string, info: { title: string; subtitle?: string }): Promise<void> {
+  const title = info.title.trim();
+  if (!title) throw new Error('The title cannot be empty');
+  const subtitle = info.subtitle?.trim() || undefined;
+  await db.scores.update(id, { title, subtitle });
+  scheduleFolderSync();
+}
+
 export async function savePrefs(id: string, prefs: ScorePrefs): Promise<void> {
   await db.scores.update(id, { prefs });
   scheduleFolderSync();
@@ -94,7 +103,7 @@ export function touchScore(id: string): Promise<number> {
 export function matches(s: ScoreRecord, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [s.title, s.composer ?? '', s.sourceName, ...s.tracks].some((x) => x.toLowerCase().includes(q));
+  return [s.title, s.subtitle ?? '', s.composer ?? '', s.sourceName, ...s.tracks].some((x) => x.toLowerCase().includes(q));
 }
 
 // ---- editing: split a track into voices / undo ----

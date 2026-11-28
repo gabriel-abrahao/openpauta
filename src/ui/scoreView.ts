@@ -52,6 +52,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   let edited = false; // tracks were split (undo available)
   let recData: Uint8Array | null = null;
   let recTitle = '';
+  let recSubtitle: string | undefined;
 
   // ---------- elements ----------
   const title = h('h1', { class: 'score-heading' }, 'Loading…');
@@ -505,7 +506,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
 
   function openImageExport(tracks: number[]) {
     if (!score || !recData) return;
-    openExportSheet({ title: recTitle, data: recData, prefs: { ...prefs }, trackLabels: score.tracks.map((_t, i) => trackLabel(i)) }, tracks);
+    openExportSheet({ title: recTitle, subtitle: recSubtitle, data: recData, prefs: { ...prefs }, trackLabels: score.tracks.map((_t, i) => trackLabel(i)) }, tracks);
   }
   exportBtn.addEventListener('click', () => {
     if (!score || !recData) return;
@@ -552,6 +553,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     title.textContent = rec.title;
     recData = new Uint8Array(rec.data);
     recTitle = rec.title;
+    recSubtitle = rec.subtitle;
     document.title = `${rec.title} · Sheet Music Player`;
     prefs = { ...(rec.prefs ?? {}) };
     if (prefs.zoom === undefined) prefs.zoom = window.innerWidth < 600 ? 0.8 : 1;
@@ -589,6 +591,9 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     });
     a.scoreLoaded.on((s) => {
       score = s;
+      // Title/subtitle edited in the library override the file's.
+      s.title = recTitle;
+      if (recSubtitle) s.subTitle = recSubtitle;
       originalNames = s.tracks.map((t, i) => t.name?.replace(/\u00a0/g, ' ').trim() || `Track ${i + 1}`);
       const bar = s.tracks[0]?.staves[0]?.bars[0];
       if (bar) key = { fifths: Number(bar.keySignature), minor: Number(bar.keySignatureType) === 1 };

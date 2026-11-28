@@ -13,6 +13,7 @@ import { h, toast } from './dom';
 
 export interface ExportContext {
   title: string;
+  subtitle?: string;
   data: Uint8Array;
   prefs: ScorePrefs;
   /** Display names (renames applied), by track index. */
@@ -88,6 +89,8 @@ export async function renderTrackImages(ctx: ExportContext, o: RenderOptions): P
   try {
     o.onProgress?.('Laying out the score…');
     const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(ctx.data, api.settings);
+    score.title = ctx.title;
+    if (ctx.subtitle) score.subTitle = ctx.subtitle;
     // Track names (renames) and transposition, as in the score view.
     score.tracks.forEach((t, i) => {
       // Line breaks from the file are for its own (portrait) page; reflow to the image width instead.

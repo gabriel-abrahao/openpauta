@@ -170,6 +170,7 @@ export function renderLibrary(root: HTMLElement): () => void {
           'div',
           { class: 'score-main' },
           h('div', { class: 'score-title' }, s.title),
+          s.subtitle ? h('div', { class: 'score-subtitle' }, s.subtitle) : null,
           s.composer ? h('div', { class: 'score-composer' }, s.composer) : null,
           h(
             'div',

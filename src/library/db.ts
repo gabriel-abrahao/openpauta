@@ -45,6 +45,8 @@ export interface MyVoiceOpts {
 export interface ScoreRecord {
   id: string;
   title: string;
+  /** Optional subtitle set by the user (shown under the title). */
+  subtitle?: string;
   composer?: string;
   tracks: string[];
   /** Original file as added by the user (MusicXML, .mxl, later PDF/PNG). */

@@ -1,5 +1,5 @@
 /** Per-score action sheet in the library ("⋮"). */
-import { deleteScore } from '../library/library';
+import { deleteScore, updateScoreInfo } from '../library/library';
 import type { ScoreRecord } from '../library/db';
 import { exportMusicXml, exportOriginal } from '../storage/exportScore';
 import { h, toast } from './dom';
@@ -44,6 +44,7 @@ export function openScoreMenu(rec: ScoreRecord, onChanged: () => void): void {
     h(
       'div',
       { class: 'menu' },
+      h('button', { class: 'menu-item', onclick: () => { close(); openRenameSheet(rec, onChanged); } }, 'Rename / subtitle…'),
       h('button', { class: 'menu-item', onclick: run(() => exportMusicXml(rec), 'MusicXML') }, 'Export MusicXML'),
       isMusicXmlSource
         ? null
@@ -58,4 +59,48 @@ export function openScoreMenu(rec: ScoreRecord, onChanged: () => void): void {
   );
   scrim.addEventListener('click', close);
   document.body.append(scrim, sheet);
+}
+
+/** Edit the score's title and subtitle (library card, score heading, exports). */
+export function openRenameSheet(rec: ScoreRecord, onChanged: () => void): void {
+  const scrim = h('div', { class: 'scrim' });
+  const close = () => {
+    scrim.remove();
+    sheet.remove();
+  };
+  const title = h('input', { type: 'text', class: 'search', 'aria-label': 'Title', placeholder: 'Title', maxlength: '200' });
+  title.value = rec.title;
+  const subtitle = h('input', { type: 'text', class: 'search', 'aria-label': 'Subtitle', placeholder: 'Subtitle (optional), e.g. arrangement or edition', maxlength: '200' });
+  subtitle.value = rec.subtitle ?? '';
+  const save = async () => {
+    try {
+      await updateScoreInfo(rec.id, { title: title.value, subtitle: subtitle.value });
+      close();
+      toast('Saved');
+      onChanged();
+    } catch (e) {
+      toast((e as Error).message, 5000);
+    }
+  };
+  for (const el of [title, subtitle]) el.addEventListener('keydown', (e) => e.key === 'Enter' && void save());
+  const sheet = h(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-label': 'Rename score' },
+    h('div', { class: 'sheet-handle' }),
+    h('div', { class: 'sheet-title' }, 'Title and subtitle'),
+    h('label', { class: 'field-label' }, 'Title'),
+    title,
+    h('label', { class: 'field-label' }, 'Subtitle'),
+    subtitle,
+    h(
+      'div',
+      { class: 'sheet-ctrl', style: 'justify-content:flex-end;margin-top:4px' },
+      h('button', { class: 'btn', onclick: close }, 'Cancel'),
+      h('button', { class: 'btn primary', onclick: () => void save() }, 'Save'),
+    ),
+  );
+  scrim.addEventListener('click', close);
+  document.body.append(scrim, sheet);
+  title.focus();
+  title.select();
 }
