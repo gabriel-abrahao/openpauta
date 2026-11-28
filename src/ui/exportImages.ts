@@ -77,7 +77,12 @@ export async function renderTrackImages(ctx: ExportContext, o: RenderOptions): P
       useWorkers: false,
       enableLazyLoading: false,
     },
-    display: { layoutMode: alphaTab.LayoutMode.Page, scale: 1 },
+    display: {
+      layoutMode: alphaTab.LayoutMode.Page,
+      scale: 1,
+      // Second voices are drawn faded by default; on a phone image they should be as readable as the rest.
+      resources: { secondaryGlyphColor: '#000000' },
+    },
     player: { playerMode: alphaTab.PlayerMode.Disabled },
   });
   try {
@@ -141,8 +146,10 @@ export async function renderTrackImages(ctx: ExportContext, o: RenderOptions): P
     const pages: { top: number; bottom: number }[] = [];
     let top = 0;
     let count = 0;
+    // A page may shrink a little (to 85 %) to fit one more system, instead of leaving half of it empty.
+    const fitHeight = pageHeightCss / 0.85;
     for (const s of systems) {
-      if (count > 0 && s.y + s.h - top > pageHeightCss) {
+      if (count > 0 && s.y + s.h - top > fitHeight) {
         pages.push({ top, bottom: s.y });
         top = s.y;
         count = 0;
