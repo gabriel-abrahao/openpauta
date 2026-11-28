@@ -16,6 +16,7 @@ import {
 } from '../omr/local';
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
 import { runSpeedTest } from './speedTest';
+import { openScoreMenu } from './scoreMenu';
 import { discardInterruptedJob, getInterruptedJob } from '../omr/background';
 import { askCombine } from './combineSheet';
 import { isImage, isPagesBundle, isPdf } from '../omr/pages';
@@ -179,6 +180,20 @@ export function renderLibrary(root: HTMLElement): () => void {
             s.status === 'needs-review' ? h('span', { class: 'badge' }, 'needs review') : null,
           ),
           s.warnings?.length ? h('div', { class: 'score-meta warn' }, s.warnings.join(' · ')) : null,
+        ),
+        h(
+          'button',
+          {
+            class: 'icon-btn menu-btn',
+            'aria-label': `More actions for ${s.title}`,
+            title: 'Export, delete…',
+            onclick: (ev: Event) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              openScoreMenu(s, () => void refresh());
+            },
+          },
+          '⋮',
         ),
         del,
       ),

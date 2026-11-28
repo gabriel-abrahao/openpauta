@@ -289,8 +289,14 @@ async function init(base: string): Promise<PyodideLike> {
   if (fileBuffers.has(`${A}rapidocr.zip`)) py.unpackArchive(fileBuffers.get(`${A}rapidocr.zip`)!, 'zip', { extractDir: '/lib/py' });
   py.FS.mkdirTree('/lib/py/onnxruntime');
   py.FS.writeFile('/lib/py/onnxruntime/__init__.py', new TextDecoder().decode(fileBuffers.get(`${A}ort_shim.py`)!));
-  py.FS.writeFile('/lib/py/driver.py', new TextDecoder().decode(fileBuffers.get(`${A}driver.py`)!));
-  for (const k of ['homr.zip', 'rapidocr.zip', 'ort_shim.py', 'driver.py']) fileBuffers.delete(A + k);
+  // Our other Python modules (driver.py, staff_systems.py, …) go to /lib/py.
+  for (const [k, buf] of [...fileBuffers]) {
+    if (k.startsWith(A) && k.endsWith('.py') && k !== `${A}ort_shim.py`) {
+      py.FS.writeFile(`/lib/py/${k.slice(A.length)}`, new TextDecoder().decode(buf));
+      fileBuffers.delete(k);
+    }
+  }
+  for (const k of ['homr.zip', 'rapidocr.zip', 'ort_shim.py']) fileBuffers.delete(A + k);
   // Modules homr imports but does not need in the browser (PDF rendering, downloads; RapidOCR if not shipped).
   const stubs = ['pypdfium2', 'requests', ...(manifest.titleDetection ? [] : ['rapidocr'])];
   for (const m of stubs) {

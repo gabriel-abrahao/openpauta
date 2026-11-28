@@ -28,3 +28,17 @@ Score OMR output against ground truth with a note-sequence comparison
 - `dichterliebe-p1.png`, `dichterliebe-p2.png`: the two pages of `complex/Dichterliebe01.pdf` (200 dpi, grayscale)
 
 Used by `tests/multi_page.py` (combine, reorder, drag, cancel, separate import, share, title detection).
+
+## `staves/` — systems with hidden (empty) staves
+
+Public domain: melody "Ode to Joy" (L. van Beethoven); second voice and piano part written for
+these tests (`make_fixtures.py`, music21). Rendered with Verovio using `condense: auto` +
+`condenseFirstPage`, i.e. empty staves are hidden like in many published vocal scores
+(`render.py` + `_shoot.py`, headless Chrome for PNG/PDF).
+
+| File | What |
+|---|---|
+| `piano-intro.musicxml/.png/.pdf` | 1 page: system 1 = 4-bar piano intro (voices hidden), then Soprano, Alto + Piano |
+| `two-pages.musicxml/.pdf`, `two-pages-p1.png`, `two-pages-p2.png` | 2 pages; page 2 starts with a piano-only interlude |
+
+Used by `tests/staves.py` (part assignment across systems, see `src/omr/py/staff_systems.py`).
