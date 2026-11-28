@@ -281,3 +281,26 @@ html.piano-docked .transport { padding-bottom: 10px; }
   .play-btn { width: 40px; height: 40px; font-size: 1rem; }
   .transport-row { margin-top: 0; }
 }
+
+/* My Voice */
+.topbar .mv-btn { min-height: 36px; padding: 0 10px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; font-weight: 600; }
+.topbar .mv-btn.on { background: #fff; color: var(--ink); }
+.mv-sheet .sheet-row { flex-wrap: wrap; row-gap: 4px; padding: 4px 0; }
+.mv-sheet .sheet-ctrl.wrap { justify-content: flex-end; }
+.mv-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.mv-toggle { min-height: 36px; padding: 0 12px; font-size: .88rem; }
+.mv-toggle.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.mv-slider { width: min(48vw, 220px); accent-color: var(--ink); }
+.mv-val { min-width: 48px; }
+.mv-num { width: 64px; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; font: inherit; text-align: center; }
+.mv-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.mv-intro { font-size: .88rem; line-height: 1.45; }
+.mv-loop-status { text-align: left; margin: 0 0 4px; min-height: 1em; }
+.mv-share { justify-content: flex-start; margin-top: 6px; }
+.mv-audio { display: contents; }
+@media (max-height: 500px) { .topbar .mv-btn { min-height: 32px; height: 32px; } }
+/* keep alphaTab's cursor/highlight layers inside the score (they must not paint over sheets) */
+.score-viewport { isolation: isolate; z-index: 0; }
+.mv-slider-row { display: grid; grid-template-columns: minmax(92px, 34%) 1fr 52px; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.mv-slider-row .mv-slider { width: 100%; }
+.mv-hint { text-align: left; margin: 6px 0 4px; }

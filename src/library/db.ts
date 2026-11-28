@@ -18,6 +18,23 @@ export interface ScorePrefs {
   countIn?: boolean;
   /** User-chosen track names by track index (the MusicXML itself is not changed). */
   trackNames?: Record<string, string>;
+  /** Optional "My Voice" mode (choir practice); undefined = off. */
+  myVoice?: number;
+  myVoiceOpts?: MyVoiceOpts;
+}
+
+export interface MyVoiceOpts {
+  /** Volume factors (0–1.5) for my voice, the other voices and the accompaniment. */
+  balance?: { me: number; others: number; accomp: number };
+  /** Track indices treated as accompaniment (undefined = guessed from track names). */
+  accompaniment?: number[];
+  display?: 'all' | 'mine' | 'highlight';
+  pianoFollows?: boolean;
+  largeLyrics?: boolean;
+  /** Loop bars (1-based, inclusive) and optional speed ramp 70% → 100%. */
+  loop?: { from: number; to: number; on: boolean; ramp: boolean };
+  /** View/mixer state from before My Voice was turned on, restored when it is turned off. */
+  saved?: { trackView?: 'all' | number; pianoTracks?: number[]; muted?: number[]; solo?: number[] };
 }
 
 export interface ScoreRecord {

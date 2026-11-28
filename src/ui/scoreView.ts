@@ -1,6 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { getScore, savePrefs, saveTrackNames, touchScore } from '../library/library';
 import { openExportSheet } from './exportImages';
+import { createMyVoice } from './myVoice';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
 import { h, toast } from './dom';
@@ -31,7 +32,10 @@ function preferPlaybackAudioSession() {
   }
 }
 
-export function renderScore(root: HTMLElement, id: string): () => void {
+export function renderScore(root: HTMLElement, route: string): () => void {
+  // "<id>?voice=Alto" selects My Voice by track name (e.g. from a shared link on this device).
+  const [id, query] = route.split('?');
+  const voiceParam = new URLSearchParams(query ?? '').get('voice');
   let api: alphaTab.AlphaTabApi | null = null;
   let score: alphaTab.model.Score | null = null;
   let disposed = false;
@@ -112,19 +116,39 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   );
   const scrim = h('div', { class: 'scrim', hidden: true });
 
+  const mv = createMyVoice({
+    api: () => api,
+    score: () => score,
+    prefs: () => prefs,
+    persist: () => persist(),
+    trackLabel: (i) => trackLabel(i),
+    refreshMixer: () => {
+      applyMixer();
+      drawMixer();
+      syncSheet();
+    },
+    applyTrackView: () => applyTrackView(),
+    openSheet: (w) => openSheet(w),
+    openExportImages: (tracks) => openImageExport(tracks),
+    record: () => getScore(id),
+    baseSpeed: () => prefs.speed ?? 1,
+  });
+
   root.replaceChildren(
-    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, pianoButton(), menuBtn),
+    h('header', { class: 'topbar' }, h('a', { class: 'btn', href: '#/' }, '‹ Library'), title, mv.button, pianoButton(), menuBtn),
     h('main', { class: 'score-page' }, status, viewport),
     transport,
     scrim,
     sheet,
     mixerSheet,
+    mv.sheet,
   );
 
   // ---------- sheets ----------
   const openSheet = (which: HTMLElement | null) => {
     sheet.hidden = which !== sheet;
     mixerSheet.hidden = which !== mixerSheet;
+    mv.sheet.hidden = which !== mv.sheet;
     scrim.hidden = !which;
     menuBtn.setAttribute('aria-expanded', String(which === sheet));
     mixerBtn.setAttribute('aria-expanded', String(which === mixerSheet));
@@ -285,6 +309,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     );
     trackSelect.value = shown || 'all';
     if (save) void saveTrackNames(id, prefs, score.tracks.map((_t, i) => trackLabel(i)));
+    mv.updateButton();
   }
 
   function renameTrack(i: number, name: string) {
@@ -437,14 +462,15 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   spDown.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, -1)));
   spUp.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, +1)));
 
+  function openImageExport(tracks: number[]) {
+    if (!score || !recData) return;
+    openExportSheet({ title: recTitle, data: recData, prefs: { ...prefs }, trackLabels: score.tracks.map((_t, i) => trackLabel(i)) }, tracks);
+  }
   exportBtn.addEventListener('click', () => {
     if (!score || !recData) return;
     openSheet(null);
     const v = prefs.trackView ?? 'all';
-    openExportSheet(
-      { title: recTitle, data: recData, prefs: { ...prefs }, trackLabels: score.tracks.map((_t, i) => trackLabel(i)) },
-      v === 'all' ? score.tracks.map((_t, i) => i) : [v],
-    );
+    openImageExport(v === 'all' ? score.tracks.map((_t, i) => i) : [v]);
   });
 
   // ---------- transport ----------
@@ -510,6 +536,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     });
     const a = api;
     a.playbackSpeed = prefs.speed ?? 1;
+    (window as unknown as { __scoreApi?: unknown }).__scoreApi = a; // for tests and debugging
 
     a.error.on((e) => {
       status.textContent = `Error: ${(e as Error).message ?? e}`;
@@ -527,11 +554,13 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       exportBtn.disabled = false;
       if (typeof prefs.trackView === 'number' && prefs.trackView >= s.tracks.length) prefs.trackView = 'all';
       applyTranspose(prefs.transpose ?? 0, true);
+      mv.onScoreLoaded();
       a.updateSettings();
       syncSheet();
       applyTrackView();
       applyMixer();
       drawMixer();
+      if (voiceParam && !mv.selectByName(voiceParam)) toast(`No track named "${voiceParam}" in this score`);
     });
     a.soundFontLoad.on((e) => {
       if (e.total > 0) loadInfo.textContent = `Loading sounds ${Math.round((e.loaded / e.total) * 100)}%`;
@@ -543,6 +572,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       seekBar.disabled = false;
       applyMixer();
       applyClicks();
+      mv.onPlayerReady();
     });
     // Light the piano keys for the selected tracks while playing.
     a.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.NoteOn, alphaTab.midi.MidiEventType.NoteOff];
@@ -567,6 +597,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
       playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       playBtn.classList.toggle('playing', playing);
     });
+    a.playerFinished.on(() => mv.onFinished());
     a.playerPositionChanged.on((e) => {
       if (e.isSeek) piano.clearPlayback();
       timeEl.textContent = `${fmtTime(e.currentTime)} / ${fmtTime(e.endTime)}`;

@@ -39,6 +39,10 @@ export async function addFile(file: File, onProgress?: (text: string, fraction?:
       warnings: res.warnings,
       addedAt: Date.now(),
     };
+    // "Title (Alto).musicxml" (shared via My Voice) selects that track as My Voice.
+    const hint = /\(([^()]+)\)\.(musicxml|xml|mxl)$/i.exec(file.name)?.[1]?.trim().toLowerCase();
+    const voice = hint ? res.tracks.findIndex((t) => t.trim().toLowerCase() === hint) : -1;
+    if (voice >= 0) record.prefs = { myVoice: voice, myVoiceOpts: { pianoFollows: true, saved: {} } };
     await db.scores.add(record);
     scheduleFolderSync();
     return { file: file.name, ok: true, record };

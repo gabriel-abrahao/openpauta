@@ -330,6 +330,20 @@ class Piano {
     this.keyEls.get(midi)?.classList.add('pressed');
     (window as unknown as { __pianoEvents?: unknown[] }).__pianoEvents?.push({ type: 'on', midi, name: noteName(midi) });
   }
+  /** Play notes briefly (e.g. "give me my note") and flash their keys. */
+  preview(midis: number[], ms = 1600) {
+    (window as unknown as { __pianoEvents?: unknown[] }).__pianoEvents?.push({ type: 'preview', midis, names: midis.map(noteName) });
+    for (const m of midis) {
+      startTone(m);
+      this.keyEls.get(m)?.classList.add('pressed');
+    }
+    setTimeout(() => {
+      for (const m of midis) {
+        stopTone(m);
+        if (![...this.pointerKeys.values()].includes(m) && !this.computerKeys.has(m)) this.keyEls.get(m)?.classList.remove('pressed');
+      }
+    }, ms);
+  }
   private release(midi: number) {
     stopTone(midi);
     if (![...this.pointerKeys.values()].includes(midi) && !this.computerKeys.has(midi)) this.keyEls.get(midi)?.classList.remove('pressed');
