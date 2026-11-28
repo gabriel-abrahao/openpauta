@@ -31,6 +31,8 @@ export interface ScoreRecord {
   sourceType: string;
   /** Bytes alphaTab loads (MusicXML or compressed MusicXML). For OMR imports this is generated MusicXML. */
   data: ArrayBuffer;
+  /** `data` before the first edit (e.g. splitting a track into voices), for "Undo". */
+  originalData?: ArrayBuffer;
   /** SHA-256 of the original file, used to skip duplicates. */
   hash: string;
   status: ScoreStatus;

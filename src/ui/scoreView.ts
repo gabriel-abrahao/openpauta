@@ -1,5 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import { getScore, savePrefs, saveTrackNames, touchScore } from '../library/library';
+import { openSplitSheet, undoSplit } from './splitSheet';
 import { openExportSheet } from './exportImages';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
@@ -41,6 +42,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   const originalKeys = new WeakMap<object, number>();
   /** Track names as in the file; renames live in prefs.trackNames. */
   let originalNames: string[] = [];
+  let edited = false; // tracks were split (undo available)
   let recData: Uint8Array | null = null;
   let recTitle = '';
 
@@ -189,6 +191,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
             ? h('button', { class: 'icon-btn small', title: `Back to "${originalNames[i]}"`, 'aria-label': `Reset name of ${trackLabel(i)}`, onclick: () => renameTrack(i, '') }, '↺')
             : null,
           pianoToggle(i),
+          h('button', { class: 'icon-btn small split-btn', title: 'Split into voices…', 'aria-label': `Split ${trackLabel(i)}`, onclick: () => void openSplitSheet(id, i, trackLabel(i)) }, '⑂'),
           toggle('muted', 'Mute', muted.has(i), 'mute'),
           toggle('solo', 'Solo', solo.has(i), 'solo'),
         );
@@ -220,7 +223,8 @@ export function renderScore(root: HTMLElement, id: string): () => void {
     mixerList.replaceChildren(
       ...rows,
       ...(resetRow ? [resetRow] : []),
-      h('li', { class: 'mixer-hint faint' }, 'Tap a name to rename it.'),
+      ...(edited ? [h('li', { class: 'mixer-reset' }, h('button', { class: 'link-btn', onclick: () => void undoSplit(id) }, 'Undo split (original tracks)'))] : []),
+      h('li', { class: 'mixer-hint faint' }, 'Tap a name to rename it. ⑂ splits a track into voices.'),
     );
   }
 
@@ -473,6 +477,7 @@ export function renderScore(root: HTMLElement, id: string): () => void {
   // ---------- load ----------
   void (async () => {
     const rec = await getScore(id);
+    edited = !!rec?.originalData;
     if (disposed) return;
     if (!rec) {
       title.textContent = 'Not found';

@@ -4,14 +4,17 @@
  *   library.json                       metadata, settings per score
  *   scores/<Title> [abcd1234].<ext>    the original file (MusicXML, PDF, image…)
  *   scores/<Title> [abcd1234].musicxml recognized MusicXML (only for OCR imports)
+ *   scores/<Title> [abcd1234].edited.musicxml   edited MusicXML (e.g. voices split) of a MusicXML import
+ *   scores/<Title> [abcd1234].original.<ext>    the score before editing (for "Undo")
  */
 import type { ScoreRecord } from '../library/db';
 
 export const LIBRARY_FORMAT = 'sheet-music-player-library';
 
-export interface LibraryEntry extends Omit<ScoreRecord, 'source' | 'data'> {
+export interface LibraryEntry extends Omit<ScoreRecord, 'source' | 'data' | 'originalData'> {
   sourceFile: string;
   dataFile?: string; // only when different from sourceFile
+  originalFile?: string; // only for edited scores
 }
 export interface LibraryJson {
   format: typeof LIBRARY_FORMAT;
@@ -31,14 +34,25 @@ function safe(s: string): string {
   return s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Score';
 }
 
-export function filesFor(r: Pick<ScoreRecord, 'id' | 'title' | 'sourceName'>): { sourceFile: string; dataFile?: string } {
+export function filesFor(r: Pick<ScoreRecord, 'id' | 'title' | 'sourceName'> & { originalData?: unknown }): {
+  sourceFile: string;
+  dataFile?: string;
+  originalFile?: string;
+} {
   const base = `scores/${safe(r.title)} [${r.id.slice(0, 8)}]`;
   const e = ext(r.sourceName) || '.bin';
-  return MUSICXML_EXT.includes(e) ? { sourceFile: base + e } : { sourceFile: base + e, dataFile: `${base}.musicxml` };
+  const isXml = MUSICXML_EXT.includes(e);
+  if (!r.originalData) return isXml ? { sourceFile: base + e } : { sourceFile: base + e, dataFile: `${base}.musicxml` };
+  // Edited: the edited score is stored next to the source, plus the pre-edit version for "Undo".
+  return {
+    sourceFile: base + e,
+    dataFile: isXml ? `${base}.edited.musicxml` : `${base}.musicxml`,
+    originalFile: `${base}.original${isXml ? e : '.musicxml'}`,
+  };
 }
 
 export function toEntry(r: ScoreRecord): LibraryEntry {
-  const { source: _s, data: _d, ...meta } = r;
+  const { source: _s, data: _d, originalData: _o, ...meta } = r;
   return { ...meta, ...filesFor(r) };
 }
 
@@ -56,7 +70,7 @@ export function parseJson(text: string): LibraryJson | null {
 }
 
 /** Rebuild a ScoreRecord from an entry plus its file bytes. */
-export function fromEntry(e: LibraryEntry, source: Blob, data: ArrayBuffer): ScoreRecord {
-  const { sourceFile: _a, dataFile: _b, ...meta } = e;
-  return { ...meta, source, data } as ScoreRecord;
+export function fromEntry(e: LibraryEntry, source: Blob, data: ArrayBuffer, originalData?: ArrayBuffer): ScoreRecord {
+  const { sourceFile: _a, dataFile: _b, originalFile: _c, ...meta } = e;
+  return { ...meta, source, data, ...(originalData ? { originalData } : {}) } as ScoreRecord;
 }

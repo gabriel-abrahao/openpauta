@@ -12,6 +12,7 @@ export async function exportLibrary(): Promise<{ blob: Blob; name: string; count
     const f = filesFor(r);
     files[f.sourceFile] = [new Uint8Array(await r.source.arrayBuffer()), { level: 0 }];
     if (f.dataFile) files[f.dataFile] = new Uint8Array(r.data);
+    if (f.originalFile && r.originalData) files[f.originalFile] = new Uint8Array(r.originalData);
   }
   const zip = zipSync(files, { level: 6 });
   const date = new Date().toISOString().slice(0, 10);
@@ -37,7 +38,10 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
       continue;
     }
     const name = e.sourceFile.split('/').pop()!;
-    await db.scores.add(fromEntry(e, new File([src as BlobPart], e.sourceName || name), data.slice().buffer as ArrayBuffer));
+    const orig = e.originalFile ? files[e.originalFile] : undefined;
+    await db.scores.add(
+      fromEntry(e, new File([src as BlobPart], e.sourceName || name), data.slice().buffer as ArrayBuffer, orig?.slice().buffer as ArrayBuffer | undefined),
+    );
     added++;
   }
   return { added, skipped };

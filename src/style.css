@@ -281,3 +281,10 @@ html.piano-docked .transport { padding-bottom: 10px; }
   .play-btn { width: 40px; height: 40px; font-size: 1rem; }
   .transport-row { margin-top: 0; }
 }
+
+/* Split track sheet */
+.split-options { display: grid; gap: 8px; }
+.split-option .btn { width: 100%; justify-content: flex-start; text-align: left; height: auto; min-height: 44px; padding: 8px 14px; }
+.split-warn { font-size: .8rem; margin: 4px 4px 0; }
+.split-scrim, .split-sheet { z-index: 70; }
+.split-btn { font-weight: 700; }

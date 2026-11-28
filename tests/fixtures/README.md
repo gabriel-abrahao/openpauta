@@ -42,3 +42,12 @@ these tests (`make_fixtures.py`, music21). Rendered with Verovio using `condense
 | `two-pages.musicxml/.pdf`, `two-pages-p1.png`, `two-pages-p2.png` | 2 pages; page 2 starts with a piano-only interlude |
 
 Used by `tests/staves.py` (part assignment across systems, see `src/omr/py/staff_systems.py`).
+
+## split/ — splitting voices into tracks
+
+Soprano + alto of J. S. Bach, chorale BWV 66.6, measures 1–4 (public domain; pitches taken from the
+music21 corpus, BSD-3-Clause), written as MusicXML by `make_fixtures.py`:
+- `sa-voices.musicxml`: one staff, soprano = voice 1, alto = voice 2
+- `sa-staves.musicxml`: one part with two treble staves
+- `sa-chords.musicxml`: soprano + alto as chords on the soprano's rhythm
+Used by `tests/split_voices.py`.
