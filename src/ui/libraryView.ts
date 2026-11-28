@@ -16,6 +16,7 @@ import {
 } from '../omr/local';
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
 import { runSpeedTest } from './speedTest';
+import { discardInterruptedJob, getInterruptedJob } from '../omr/background';
 import { askCombine } from './combineSheet';
 import { isImage, isPagesBundle, isPdf } from '../omr/pages';
 import { BACKUP_EXT, download, exportLibrary, importLibrary, isBackupFile } from '../storage/backup';
@@ -510,6 +511,29 @@ export function renderLibrary(root: HTMLElement): () => void {
     );
   }
   void refreshBanner();
+
+  // OCR job that was interrupted (e.g. Android stopped the app in the background).
+  const jobBanner = h('div', { class: 'banner', hidden: true });
+  async function refreshJobBanner() {
+    const job = await getInterruptedJob();
+    jobBanner.hidden = !job;
+    if (!job) return;
+    const ago = Math.max(1, Math.round((Date.now() - job.startedAt) / 60000));
+    jobBanner.replaceChildren(
+      h('span', {}, `Reading ${job.label} was interrupted ${ago < 60 ? `${ago} min` : `${Math.round(ago / 60)} h`} ago (the app was closed or stopped in the background).`),
+      h(
+        'div',
+        { class: 'sheet-ctrl' },
+        btn('Discard', async () => { await discardInterruptedJob(); void refreshJobBanner(); }),
+        btn('Resume', async () => {
+          await discardInterruptedJob();
+          jobBanner.hidden = true;
+          await handleFiles([job.file]);
+        }, true),
+      ),
+    );
+  }
+  void refreshJobBanner();
   const offFolder = onFolderChange(() => void refreshBanner());
   const offInstall = onInstallChange(() => void refreshStorage());
   const onLibChanged = () => void refresh();
@@ -533,7 +557,7 @@ export function renderLibrary(root: HTMLElement): () => void {
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
     ),
-    h('main', { class: 'library' }, banner, search, listEl),
+    h('main', { class: 'library' }, jobBanner, banner, search, listEl),
     fileInput,
     dropHint,
     scrim,

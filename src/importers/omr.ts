@@ -10,6 +10,43 @@ import {
   secondsPerPage,
 } from '../omr/local';
 import { askOcrConsent, OcrPanel } from '../ui/ocrPanel';
+import { enableNotifications, notificationsSupported, startBackgroundSupport } from '../omr/background';
+import type { OcrProgress } from '../omr/protocol';
+import { h } from '../ui/dom';
+
+/** Panel footer: background behaviour + opt-in "notify me" (needs a click for the permission). */
+function backgroundNote(): HTMLElement {
+  const note = h(
+    'div',
+    { class: 'ocr-bg faint' },
+    'The screen stays on while reading. If you switch apps, Android may pause it; it continues when you return (or offers to resume).',
+  );
+  if (notificationsSupported()) {
+    if (Notification.permission === 'granted') note.append(h('div', {}, '🔔 You will get a notification when it is done.'));
+    else if (Notification.permission === 'default') {
+      const b = h('button', { class: 'link-btn' }, '🔔 Notify me when done');
+      b.addEventListener('click', async () => {
+        b.replaceWith(h('span', {}, (await enableNotifications()) ? '🔔 You will be notified.' : 'Notifications were not allowed.'));
+      });
+      note.append(h('div', {}, b));
+    }
+  }
+  return note;
+}
+
+function progressText(p: OcrProgress): string {
+  switch (p.stage) {
+    case 'download':
+      return `Downloading OCR ${Math.round((p.loaded / Math.max(1, p.total)) * 100)}%`;
+    case 'start':
+    case 'ready':
+      return 'Starting OCR';
+    case 'page':
+      return `Reading page ${p.page}/${p.pages}`;
+    default:
+      return 'Reading sheet music';
+  }
+}
 import { isPagesBundle, readPagesBundle, type PagesMeta } from '../omr/pages';
 import type { Importer, ImportResult } from './types';
 
@@ -78,7 +115,12 @@ async function importViaServer(file: File, base: string): Promise<ImportResult> 
     secPerPage: 15,
     serverMode: true,
     onCancel: () => ctrl.abort(),
+    extra: backgroundNote(),
   });
+  const bg = await startBackgroundSupport(file, label(file, meta));
+  bg.progress('Reading sheet music');
+  let outcome: 'done' | 'failed' | 'cancelled' = 'failed';
+  let message = '';
   try {
     let res: Response;
     try {
@@ -93,9 +135,17 @@ async function importViaServer(file: File, base: string): Promise<ImportResult> 
     }
     const j = (await res.json().catch(() => ({}))) as { musicxml?: string; warnings?: string[]; pages?: number; error?: string };
     if (!res.ok || !j.musicxml) throw new Error(`OCR failed: ${j.error ?? res.statusText}`);
-    return toResult(file, j.musicxml, j.pages ?? pages, j.warnings ?? [], meta);
+    const result = toResult(file, j.musicxml, j.pages ?? pages, j.warnings ?? [], meta);
+    outcome = 'done';
+    message = `"${result.title}" was added to your library.`;
+    return result;
+  } catch (e) {
+    message = (e as Error).message;
+    if (message === 'OCR cancelled') outcome = 'cancelled';
+    throw e;
   } finally {
     panel.close();
+    await bg.finish(outcome, message);
   }
 }
 
@@ -122,13 +172,28 @@ async function importLocally(file: File): Promise<ImportResult> {
     pages,
     secPerPage: secondsPerPage(),
     onCancel: cancelLocalOcr,
+    extra: backgroundNote(),
   });
+  const bg = await startBackgroundSupport(file, label(file, meta));
+  let outcome: 'done' | 'failed' | 'cancelled' = 'failed';
+  let message = '';
   try {
-    const r = await recognizeLocally(file, (p) => panel.update(p));
+    const r = await recognizeLocally(file, (p) => {
+      panel.update(p);
+      bg.progress(progressText(p));
+    });
     const warnings = r.skipped.length ? [`No music recognized on page(s) ${r.skipped.join(', ')}`] : [];
-    return toResult(file, r.xml, r.pages, warnings, meta);
+    const result = toResult(file, r.xml, r.pages, warnings, meta);
+    outcome = 'done';
+    message = `"${result.title}" was added to your library.`;
+    return result;
+  } catch (e) {
+    message = (e as Error).message;
+    if (message === 'OCR cancelled') outcome = 'cancelled';
+    throw e;
   } finally {
     panel.close();
+    await bg.finish(outcome, message);
   }
 }
 

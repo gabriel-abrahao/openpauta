@@ -93,7 +93,7 @@ export class OcrPanel {
 
   constructor(
     title: string,
-    opts: { downloadBytes: number; pages: number; secPerPage: number; onCancel?: () => void; serverMode?: boolean },
+    opts: { downloadBytes: number; pages: number; secPerPage: number; onCancel?: () => void; serverMode?: boolean; extra?: Node },
   ) {
     this.pages = opts.pages;
     const step = (key: StepKey, label: string, state: StepState) => {
@@ -126,6 +126,7 @@ export class OcrPanel {
       this.barWrap,
       this.detail,
       this.timeEl,
+      opts.extra ?? null,
     );
     this.secPerPage = opts.secPerPage;
     document.body.append(this.el);

@@ -89,3 +89,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(receiveShare(event.request));
   }
 });
+
+// "Sheet music ready" notification: bring the app back to the front.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data as { url?: string } | null)?.url ?? self.registration.scope;
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const win = wins.find((w) => w.url.startsWith(self.registration.scope));
+      if (win) return win.focus();
+      return self.clients.openWindow(url);
+    })(),
+  );
+});
