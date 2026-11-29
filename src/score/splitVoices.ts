@@ -517,7 +517,10 @@ export function autoSplitVocalStaves(xml: string): { xml: string; changed: boole
   for (const p of parts) {
     if (p.staves >= 2 && p.clefs.every((c) => c === 'G')) {
       try {
-        out = splitPart(out, p.id, 'staves', { names: Array.from({ length: p.staves }, (_, i) => `Voice ${i + 1}`) }).xml;
+        // A name read from the staff labels ("Soprano/Alto") names the tracks; else Voice 1, 2…
+        const pieces = p.name.split(/\s*[/&+]\s*|\s+and\s+/i).filter((x) => x.trim());
+        const names = pieces.length === p.staves ? undefined : Array.from({ length: p.staves }, (_, i) => `Voice ${i + 1}`);
+        out = splitPart(out, p.id, 'staves', { names }).xml;
         changed = true;
       } catch {
         /* keep the unsplit part */
