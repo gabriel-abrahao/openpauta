@@ -399,3 +399,7 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .sheet.sheet-dragging { transition: none; }
 .sheet.sheet-closing { transition: transform .18s ease-in; }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet.sheet-closing { transition: none; } }
+
+/* Tempo (BPM) field in score settings */
+.val.tempo-input { min-width: 0; width: 4.2em; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: inherit; font: inherit; text-align: center; -moz-appearance: textfield; }
+.val.tempo-input::-webkit-inner-spin-button, .val.tempo-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

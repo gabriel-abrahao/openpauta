@@ -13,7 +13,10 @@ import { piano, pianoButton, trackColor } from './piano';
 import { sheetHandle } from './sheet';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+/** Playback is stored as a ratio of the written tempo (prefs.speed); the UI shows and edits BPM. */
+const MIN_SPEED = 0.25;
+const MAX_SPEED = 2;
+const BPM_STEP = 5;
 
 function fmtTime(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -103,7 +106,10 @@ export function renderScore(root: HTMLElement, route: string): () => void {
   const trReset = h('button', { class: 'link-btn' }, 'Reset');
   const spDown = h('button', { class: 'icon-btn', 'aria-label': 'Slower' }, '−');
   const spUp = h('button', { class: 'icon-btn', 'aria-label': 'Faster' }, '+');
-  const spVal = h('span', { class: 'val' }, '100%');
+  const spVal = h('input', { class: 'val tempo-input', type: 'number', inputmode: 'numeric', min: '10', max: '400', step: '1', 'aria-label': 'Tempo in beats per minute' }) as HTMLInputElement;
+  const spUnit = h('span', { class: 'faint' }, 'BPM');
+  const spHint = h('div', { class: 'hint faint' }, '');
+  const spReset = h('button', { class: 'link-btn' }, 'Reset');
 
   const row = (label: string, ...ctrl: (Node | null)[]) =>
     h('div', { class: 'sheet-row' }, h('div', { class: 'sheet-label' }, label), h('div', { class: 'sheet-ctrl' }, ...ctrl));
@@ -117,7 +123,8 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     row('Show', trackSelect),
     row('Transpose', trDown, trVal, trUp, trReset),
     trKey,
-    row('Speed', spDown, spVal, spUp),
+    row('Tempo', spDown, spVal, spUnit, spUp, spReset),
+    spHint,
     row('Metronome', metroToggle),
     row('Count-in', countInToggle),
     row('Export', exportBtn),
@@ -409,7 +416,14 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     trVal.textContent = formatSemitones(t);
     trKey.textContent = t === 0 ? `Key: ${keyName(key)}` : `Key: ${keyName(key)} → ${keyName(key, t)}`;
     trReset.hidden = t === 0;
-    spVal.textContent = `${Math.round((prefs.speed ?? 1) * 100)}%`;
+    const sp = prefs.speed ?? 1;
+    const bpm = currentBpm();
+    if (document.activeElement !== spVal) spVal.value = String(bpm);
+    const written = baseTempo();
+    spHint.textContent = Math.abs(sp - 1) < 1e-6
+      ? `Written tempo: ${written} BPM`
+      : `Written tempo: ${written} BPM · playing at ${Math.round(sp * 100)}%${hasTempoChanges() ? ' (tempo changes scale too)' : ''}`;
+    spReset.hidden = Math.abs(sp - 1) < 1e-6;
     metroToggle.checked = !!prefs.metronome;
     countInToggle.checked = !!prefs.countIn;
   }
@@ -503,8 +517,39 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     persist();
     syncSheet();
   }
-  spDown.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, -1)));
-  spUp.addEventListener('click', () => applySpeed(step(SPEEDS, prefs.speed ?? 1, +1)));
+  function baseTempo(): number {
+    return Math.round(score?.tempo || 120);
+  }
+  function hasTempoChanges(): boolean {
+    return !!score?.masterBars.some((b, i) => i > 0 && b.tempoAutomations.length > 0);
+  }
+  function currentBpm(): number {
+    return Math.round(baseTempo() * (prefs.speed ?? 1));
+  }
+  function applyBpm(bpm: number) {
+    const base = baseTempo();
+    const s = Math.min(MAX_SPEED, Math.max(MIN_SPEED, bpm / base));
+    // Snap to exactly 1 when the written tempo is chosen, so "Reset" state is exact.
+    applySpeed(Math.round(s * base) === base ? 1 : s);
+  }
+  spDown.addEventListener('click', () => {
+    const b = currentBpm();
+    applyBpm(b % BPM_STEP ? b - (b % BPM_STEP) : b - BPM_STEP);
+  });
+  spUp.addEventListener('click', () => {
+    const b = currentBpm();
+    applyBpm(b - (b % BPM_STEP) + BPM_STEP);
+  });
+  spVal.addEventListener('change', () => {
+    const v = Number(spVal.value);
+    if (Number.isFinite(v) && v > 0) applyBpm(v);
+    else syncSheet();
+  });
+  spVal.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') spVal.blur();
+  });
+  spVal.addEventListener('blur', () => syncSheet());
+  spReset.addEventListener('click', () => applySpeed(1));
 
   function openImageExport(tracks: number[]) {
     if (!score || !recData) return;
