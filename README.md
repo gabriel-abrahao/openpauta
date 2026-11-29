@@ -5,6 +5,8 @@
 Browser-based sheet music player and choir-practice companion (installable PWA) for phone and desktop.
 Formerly called "Sheet Music Player".
 
+> Mostly vibe coded with an AI assistant: tested, but not reviewed line by line. See [How this was made](#how-this-was-made-disclaimer).
+
 - **Free. Open source. Offline. No registration. No ads. No frills.**
   Open the page or install it once, and your library, settings and even the OCR engine stay on your device, with nothing to sign up for and nothing to pay.
 - **No printer, no problem.**
