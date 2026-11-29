@@ -554,6 +554,7 @@ def parse_staffs_with_labels(original, debug, staffs, image, config, selected_st
     except Exception as e:
         _log("labels skipped:", e)
         labels = [["" for _ in row.staffs] for row in staffs]
+    staffs, labels = split_voice_pairs(staffs, labels)
     layouts = [_layout(row) for row in staffs]
     largest = max(layouts, key=len)
     sizes = {len(lay) for lay in layouts}
@@ -629,6 +630,60 @@ def parse_staffs_with_labels(original, debug, staffs, image, config, selected_st
             result_for_voice.append(EncodedSymbol("newline"))
         voices.append(_clean_up_voice(result_for_voice))
     return voices
+
+
+_KEYBOARD = {"Pno", "Org"}
+
+
+def _split_row(row, labels: list[str], which) -> tuple[object, list[str]]:
+    from homr.model import MultiStaff
+
+    new_staffs, new_labels = [], []
+    for st, lab in zip(row.staffs, labels, strict=True):
+        halves = st.split() if st.is_grandstaff and which(st, lab) else None
+        if halves:
+            new_staffs.extend(halves)
+            pieces = lab.split("/") if lab.count("/") == 1 else [lab, ""]
+            new_labels.extend(pieces)
+        else:
+            new_staffs.append(st)
+            new_labels.append(lab)
+    return MultiStaff(new_staffs, row.connections), new_labels
+
+
+def split_voice_pairs(staffs: list, labels: list[list[str]]) -> tuple[list, list[list[str]]]:
+    """homr reads two bracketed staves as one grand staff ("T1/T2"), which hides that a solo system's
+    single staff is one of them. Split such pairs back into two staves:
+    - when their labels name two different voices (not a keyboard instrument), and
+    - when a system has a single (not grand) staff but the largest systems have no such slot: then
+      the pairs of the largest systems (and of other systems where needed) are split."""
+    from homr.system_repair import _layout
+
+    def labelled_pair(st, lab):
+        if lab.count("/") != 1:
+            return False
+        a, b = (label_key(x) for x in lab.split("/"))
+        return bool(a and b and a != b and a[0] not in _KEYBOARD and b[0] not in _KEYBOARD)
+
+    rows = [_split_row(row, lab, labelled_pair) for row, lab in zip(staffs, labels, strict=True)]
+    staffs, labels = [r for r, _ in rows], [lab for _, lab in rows]
+    layouts = [_layout(row) for row in staffs]
+    largest = max(layouts, key=len)
+    if len({len(lay) for lay in layouts}) > 1 and any(not _candidates(lay, largest) for lay in layouts):
+        # a single staff with nowhere to go: split all pairs whose labels don't say "keyboard"
+        def not_keyboard(st, lab):
+            k = label_key(lab.split("/")[0]) if lab else None
+            return not (k and k[0] in _KEYBOARD)
+
+        rows = [_split_row(row, lab, not_keyboard) if len(_layout(row)) > 1 or not any(_layout(row)) else (row, lab)
+                for row, lab in zip(staffs, labels, strict=True)]
+        new = [r for r, _ in rows]
+        new_layouts = [_layout(r) for r in new]
+        new_largest = max(new_layouts, key=len)
+        if all(_candidates(lay, new_largest) for lay in new_layouts):
+            _log("split bracketed staff pairs read as grand staves:", [len(r.staffs) for r in staffs], "->", [len(r.staffs) for r in new])
+            staffs, labels = new, [lab for _, lab in rows]
+    return staffs, labels
 
 
 def _names_for_slots(rows: list[list[tuple[str, int]]], n: int) -> list[str | None] | None:

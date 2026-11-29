@@ -81,7 +81,10 @@ def install() -> None:
             systems = []
             for ms in multi_staffs:
                 boxes = []
-                for st in ms.staffs:
+                # a grand staff as its two staves: the text between them belongs to the upper one
+                # (two voices on a bracket that homr read as one grand staff: "T1/T2")
+                staffs = [half for st in ms.staffs for half in ((st.split() or (st,)) if st.is_grandstaff else (st,))]
+                for st in staffs:
                     x0, y0 = to_input((st.min_x, st.min_y))
                     x1, y1 = to_input((st.max_x, st.max_y))
                     _, u = to_input((0, st.average_unit_size))

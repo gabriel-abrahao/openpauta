@@ -3,8 +3,8 @@ Hidden-staves OCR test + library export menu (headless Chrome, on-device OCR).
 
 Usage: APP_URL=http://localhost:4201/ python3 tests/staves.py
 
-1. piano-intro.png: system 1 shows only the piano (voices hidden). Expect 3 parts (Voice 1, Voice 2
-   — the bracketed vocal staves become one track each — and Piano), 12 measures each,
+1. piano-intro.png: system 1 shows only the piano (voices hidden). Expect 3 parts named from the staff
+   labels (Soprano, Alto — "S"/"A" on the page — and Piano), 12 measures each,
    measures 1-4: piano has notes, voices only rests.
 2. two-pages.pdf: 2 pages, each starting with a piano-only system -> 24 measures, voices rest in
    1-4 and 13-16.
@@ -80,10 +80,10 @@ with sync_playwright() as p:
     print(f"     piano-intro: {secs:.0f}s parts={[(n, len(m)) for n, m in s]}")
     check(len(s) == 3, "piano-intro: 3 parts")
     names = [n for n, _ in s]
-    check(names == ["Voice 1", "Voice 2", "Piano"], f"piano-intro: parts Voice 1, Voice 2, Piano ({names})")
+    check(names == ["Soprano", "Alto", "Piano"], f"piano-intro: parts Soprano, Alto, Piano from the labels ({names})")
     piano = next((m for n, m in s if n == "Piano"), [])
-    v1 = next((m for n, m in s if n == "Voice 1"), [])
-    v2 = next((m for n, m in s if n == "Voice 2"), [])
+    v1 = next((m for n, m in s if n == "Soprano"), [])
+    v2 = next((m for n, m in s if n == "Alto"), [])
     check(len(piano) == 12 and len(v1) == 12 and len(v2) == 12, "piano-intro: 12 measures per part")
     check(all(c > 0 for c in piano[:4]), "piano-intro: system-1 piano notes are in the Piano part")
     check(all(c == 0 for c in v1[:4] + v2[:4]), "piano-intro: both voices rest during the piano intro")
@@ -95,8 +95,8 @@ with sync_playwright() as p:
     xml = open_menu_and_export(pg, "two-pages", "Export MusicXML").read_text()
     s = parts_summary(xml)
     print(f"     two-pages: {secs:.0f}s parts={[(n, len(m)) for n, m in s]}")
-    v1 = next((m for n, m in s if n == "Voice 1"), [])
-    v2 = next((m for n, m in s if n == "Voice 2"), [])
+    v1 = next((m for n, m in s if n == "Soprano"), [])
+    v2 = next((m for n, m in s if n == "Alto"), [])
     piano = next((m for n, m in s if n == "Piano"), [])
     check(len(s) == 3 and len(v1) == 24 and len(v2) == 24 and len(piano) == 24, "two-pages: 3 parts x 24 measures")
     check(all(c == 0 for c in v1[0:4] + v1[12:16] + v2[0:4] + v2[12:16]), "two-pages: voices rest in both piano-only systems")

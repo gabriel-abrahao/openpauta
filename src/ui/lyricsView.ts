@@ -5,6 +5,10 @@
  *
  * Text and timing come from alphaTab's beats (beat.lyrics per verse). alphaTab drops MusicXML's
  * <syllabic> info, so it is read from the MusicXML itself to join syllables into words.
+ *
+ * Verses: chips "1 2 3 … All". "All" (prefs.lyricsVerse = -1, the default from 3 verses on) stacks
+ * the verses under each other per line, as printed in hymnals and shanty books; the syllables on
+ * the sounding beat are highlighted in every verse.
  */
 import * as alphaTab from '@coderline/alphatab';
 import type { ScorePrefs } from '../library/db';
@@ -26,8 +30,12 @@ interface Syl {
   syllabic: Syllabic;
   beat: alphaTab.model.Beat;
   key: number; // bar index * 1e7 + start within bar: score order
+  verse: number;
   el?: HTMLElement;
 }
+
+/** prefs.lyricsVerse value for "all verses stacked". */
+const ALL_VERSES = -1;
 
 const FONT_KEY = 'smp.lyricsFont';
 const FONT_SIZES = [16, 18, 20, 23, 26, 30, 34, 40, 48];
@@ -70,7 +78,7 @@ function xmlSyllables(xml: string | null): { text: string; syllabic: Syllabic }[
 
 export function createLyricsView(host: LyricsHost) {
   const trackSel = h('select', { class: 'select', 'aria-label': 'Lyrics of track' });
-  const verseSel = h('select', { class: 'select', 'aria-label': 'Verse' });
+  const verseSel = h('div', { class: 'verse-chips', role: 'radiogroup', 'aria-label': 'Verse' });
   const smaller = h('button', { class: 'icon-btn', 'aria-label': 'Smaller text' }, 'A−');
   const larger = h('button', { class: 'icon-btn', 'aria-label': 'Larger text' }, 'A+');
   const lines = h('div', { class: 'lyrics-lines' });
@@ -83,7 +91,9 @@ export function createLyricsView(host: LyricsHost) {
 
   let syls: Syl[] = [];
   let byBeat = new Map<alphaTab.model.Beat, number>();
+  let sameBeat = new Map<alphaTab.model.Beat, Syl[]>(); // all verses' syllables on a beat
   let current = -1;
+  let lit: Syl[] = [];
   let track = -1;
   let xmlCache: ReturnType<typeof xmlSyllables> | null = null;
 
@@ -128,6 +138,7 @@ export function createLyricsView(host: LyricsHost) {
     syls = [];
     byBeat = new Map();
     current = -1;
+    lit = [];
     if (!s) return;
     const withLyrics = tracksWithLyrics(s);
     track = pickTrack(withLyrics);
@@ -141,60 +152,105 @@ export function createLyricsView(host: LyricsHost) {
     trackSel.value = String(track);
     const t = s.tracks[track];
     const verses = verseCount(t);
-    const verse = Math.min(host.prefs().lyricsVerse ?? 0, Math.max(0, verses - 1));
-    verseSel.replaceChildren(...Array.from({ length: verses }, (_v, i) => h('option', { value: String(i) }, `Verse ${i + 1}`)));
-    verseSel.value = String(verse);
+    const pref = host.prefs().lyricsVerse;
+    // default: one verse for 1-2 verses, all stacked from 3 on (they are printed that way)
+    const verse = pref === ALL_VERSES || (pref === undefined && verses >= 3) ? ALL_VERSES : Math.min(pref ?? 0, Math.max(0, verses - 1));
+    const chip = (value: number, label: string, name: string) => {
+      const b = h('button', { class: 'verse-chip', role: 'radio', 'aria-checked': String(value === verse), 'aria-label': name, 'data-verse': String(value) }, label);
+      return b;
+    };
+    verseSel.replaceChildren(
+      ...(verses >= 2 ? [h('span', { class: 'verse-chips-label', 'aria-hidden': 'true' }, 'Verse')] : []),
+      ...Array.from({ length: verses }, (_v, i) => chip(i, String(i + 1), `Verse ${i + 1}`)),
+      ...(verses >= 2 ? [chip(ALL_VERSES, 'All', 'All verses')] : []),
+    );
     verseSel.hidden = verses < 2;
+    const shown = verse === ALL_VERSES ? Array.from({ length: verses }, (_v, i) => i) : [verse];
 
-    // Beats with a syllable for this verse, in score order (bar by bar, staff, voice).
-    const beats: alphaTab.model.Beat[] = [];
-    const bars = t.staves[0]?.bars.length ?? 0;
-    for (let bi = 0; bi < bars; bi++)
-      for (const st of t.staves)
-        for (const v of st.bars[bi]?.voices ?? [])
-          for (const b of v.beats) if (b.lyrics?.[verse]?.trim()) beats.push(b);
-    // Hyphenation from the MusicXML, matched by text in order.
     xmlCache ??= xmlSyllables(host.musicXml());
-    const xs = xmlCache[track]?.[verse] ?? [];
-    let j = 0;
-    for (const b of beats) {
-      const text = b.lyrics![verse].trim();
-      let syllabic: Syllabic = 'single';
-      for (let k = j; k < Math.min(xs.length, j + 4); k++)
-        if (xs[k].text.trim() === text) {
-          syllabic = xs[k].syllabic;
-          j = k + 1;
-          break;
-        }
-      syls.push({ text, syllabic, beat: b, key: b.voice.bar.index * 1e7 + b.playbackStart });
+    for (const v of shown) {
+      // Beats with a syllable for this verse, in score order (bar by bar, staff, voice).
+      const beats: alphaTab.model.Beat[] = [];
+      const bars = t.staves[0]?.bars.length ?? 0;
+      for (let bi = 0; bi < bars; bi++)
+        for (const st of t.staves)
+          for (const vo of st.bars[bi]?.voices ?? [])
+            for (const b of vo.beats) if (b.lyrics?.[v]?.trim()) beats.push(b);
+      // Hyphenation from the MusicXML, matched by text in order.
+      const xs = xmlCache[track]?.[v] ?? [];
+      let j = 0;
+      for (const b of beats) {
+        const text = b.lyrics![v].trim();
+        let syllabic: Syllabic = 'single';
+        for (let k = j; k < Math.min(xs.length, j + 4); k++)
+          if (xs[k].text.trim() === text) {
+            syllabic = xs[k].syllabic;
+            j = k + 1;
+            break;
+          }
+        syls.push({ text, syllabic, beat: b, key: b.voice.bar.index * 1e7 + b.playbackStart, verse: v });
+      }
     }
-    syls.sort((a, b) => a.key - b.key);
-    syls.forEach((sy, i) => byBeat.set(sy.beat, i));
+    syls.sort((a, b) => a.key - b.key || a.verse - b.verse);
+    sameBeat = new Map();
+    syls.forEach((sy, i) => {
+      if (!byBeat.has(sy.beat)) byBeat.set(sy.beat, i);
+      const l = sameBeat.get(sy.beat);
+      if (l) l.push(sy);
+      else sameBeat.set(sy.beat, [sy]);
+    });
 
     // Lines: break after a rest of a half note or more, or after punctuation once a line has some words.
-    let line: HTMLElement | null = null;
-    let wordEl: HTMLElement | null = null;
+    // With all verses, the lines follow the first verse that has text on each beat and every verse
+    // gets a row inside each line.
+    const lead = syls.filter((sy, i) => i === 0 || syls[i - 1].key !== sy.key);
+    const starts: number[] = []; // index into lead where a line starts
     let sylsInLine = 0;
-    for (let i = 0; i < syls.length; i++) {
-      const sy = syls[i];
-      const prev = syls[i - 1];
+    for (let i = 0; i < lead.length; i++) {
+      const sy = lead[i];
+      const prev = lead[i - 1];
       const gap = prev ? sy.beat.absolutePlaybackStart - (prev.beat.absolutePlaybackStart + prev.beat.playbackDuration) : 0;
       const punct = prev && /[.,;:!?…]["'»”)]*$/.test(prev.text) && sylsInLine >= 6;
       const inWord = prev && (prev.syllabic === 'begin' || prev.syllabic === 'middle');
-      if (!line || (!inWord && (gap >= HALF_NOTE || punct || sylsInLine >= 16))) {
-        line = h('div', { class: 'lyrics-line' }, h('span', { class: 'lyrics-bar-no' }, String(sy.beat.voice.bar.index + 1)));
-        lines.append(line);
+      if (!starts.length || (!inWord && (gap >= HALF_NOTE || punct || sylsInLine >= 16))) {
+        starts.push(i);
         sylsInLine = 0;
-        wordEl = null;
       }
-      if (!inWord || !wordEl) {
-        wordEl = h('span', { class: 'lyrics-word' });
-        line.append(wordEl, ' ');
-      } else wordEl.append(h('span', { class: 'lyrics-hyphen', 'aria-hidden': 'true' }, '-'));
-      const span = h('span', { class: 'lyrics-syl', 'data-i': String(i) }, sy.text);
-      sy.el = span;
-      wordEl.append(span);
       sylsInLine++;
+    }
+    const stacked = shown.length > 1;
+    let si = 0;
+    for (let li = 0; li < starts.length; li++) {
+      const from = lead[starts[li]].key;
+      const to = li + 1 < starts.length ? lead[starts[li + 1]].key : Infinity;
+      const line = h('div', { class: 'lyrics-line' + (stacked ? ' stacked' : '') }, h('span', { class: 'lyrics-bar-no' }, String(lead[starts[li]].beat.voice.bar.index + 1)));
+      lines.append(line);
+      const rows = new Map<number, HTMLElement>();
+      const lastWord = new Map<number, HTMLElement>();
+      for (; si < syls.length && syls[si].key < to; si++) {
+        const sy = syls[si];
+        if (sy.key < from) continue;
+        let row = rows.get(sy.verse);
+        if (!row) {
+          row = stacked ? h('div', { class: 'lyrics-verse' }, h('span', { class: 'lyrics-verse-no', 'aria-hidden': 'true' }, `${sy.verse + 1}.`)) : line;
+          rows.set(sy.verse, row);
+        }
+        // previous syllable of the same verse
+        let pi = si - 1;
+        while (pi >= 0 && syls[pi].verse !== sy.verse) pi--;
+        const prev = pi >= 0 ? syls[pi] : undefined;
+        const inWord = prev && (prev.syllabic === 'begin' || prev.syllabic === 'middle');
+        let wordEl = lastWord.get(sy.verse);
+        if (!inWord || !wordEl) {
+          wordEl = h('span', { class: 'lyrics-word' });
+          row.append(wordEl, ' ');
+          lastWord.set(sy.verse, wordEl);
+        } else wordEl.append(h('span', { class: 'lyrics-hyphen', 'aria-hidden': 'true' }, '-'));
+        const span = h('span', { class: 'lyrics-syl', 'data-i': String(si) }, sy.text);
+        sy.el = span;
+        wordEl.append(span);
+      }
+      if (stacked) for (const v of [...rows.keys()].sort((a, b) => a - b)) line.append(rows.get(v)!);
     }
   }
 
@@ -214,20 +270,28 @@ export function createLyricsView(host: LyricsHost) {
     host.persist();
     rebuild();
   });
-  verseSel.addEventListener('change', () => {
-    host.prefs().lyricsVerse = Number(verseSel.value);
+  verseSel.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('.verse-chip') as HTMLElement | null;
+    if (!b) return;
+    host.prefs().lyricsVerse = Number(b.dataset.verse);
     host.persist();
     rebuild();
+    requestAnimationFrame(() => scrollToCurrent(false));
   });
 
   function setCurrent(i: number, scroll: boolean) {
     if (i === current) return;
-    syls[current]?.el?.classList.remove('now');
-    syls[current]?.el?.closest('.lyrics-line')?.classList.remove('now');
+    for (const o of lit) {
+      o.el?.classList.remove('now');
+      o.el?.closest('.lyrics-line')?.classList.remove('now');
+    }
     current = i;
     const sy = syls[i];
+    lit = [];
     if (!sy?.el) return;
-    sy.el.classList.add('now');
+    // with stacked verses: the syllables of every verse on this beat
+    lit = sameBeat.get(sy.beat) ?? [sy];
+    for (const o of lit) o.el?.classList.add('now');
     sy.el.closest('.lyrics-line')?.classList.add('now');
     (window as unknown as { __lyricsNow?: unknown }).__lyricsNow = { i, text: sy.text, bar: sy.beat.voice.bar.index + 1 };
     if (scroll) scrollToCurrent(true);
