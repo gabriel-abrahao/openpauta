@@ -147,8 +147,8 @@ def _is_chord_line(words: list[str]) -> bool:
     return bool(words) and sum(bool(_CHORD.match(w)) for w in words) >= max(1, 0.6 * len(words))
 
 
-def read_text(image) -> list[tuple[str, list[tuple[str, float, float]], float, float]]:
-    """All text lines on the page: (text, [(word, x_left, x_right)], y_centre, height)."""
+def read_text(image) -> list[tuple]:
+    """All text lines on the page: (text, [(word, x_left, x_right)], y_centre, height, x_centre, top slope)."""
     # flags are sticky inside RapidOCR (gap reads switch detection off), so always pass them
     r = _get_reader()(image, use_det=True, use_cls=True, use_rec=True, return_word_box=True)
     out = []
@@ -162,8 +162,20 @@ def read_text(image) -> list[tuple[str, list[tuple[str, float, float]], float, f
         for w in words:
             wb = np.asarray(w[2], dtype=float)
             ws.append((str(w[0]), float(wb[:, 0].min()), float(wb[:, 0].max())))
-        out.append((str(txt), ws, y, h))
+        x = float(box[:, 0].mean())
+        dx = float(box[1, 0] - box[0, 0])
+        slope = float(box[1, 1] - box[0, 1]) / dx if dx > 3 * max(h, 1) else None  # top edge, long boxes only
+        out.append((str(txt), ws, y, h, x, slope))
     return out
+
+
+def page_skew(texts) -> float:
+    """tan(page rotation) from the top edges of long text boxes (0 for a straight page)."""
+    slopes = [t[5] for t in texts if t[5] is not None]
+    if len(slopes) < 3:
+        return 0.0
+    t = float(np.median(slopes))
+    return t if abs(t) < 0.1 else 0.0
 
 
 _NON_LATIN = re.compile(r"[^\u0000-\u024F\u1E00-\u1EFF\u2018-\u201F]")  # Latin, accents, quotes only
@@ -203,12 +215,18 @@ def tokenize(words: list[tuple[str, float, float]]) -> list[Token]:
 # ---------------------------------------------------------------- assignment
 
 
-def _lines_for_staff(staff: StaffBox, next_top: float, texts) -> list[Line]:
-    """Lyric lines directly below a staff, top to bottom (= verses)."""
-    lo = staff.y1 + 0.3 * staff.unit
-    hi = min(next_top - 0.5 * staff.unit, staff.y1 + 14 * staff.unit)
+def _lines_for_staff(staff: StaffBox, next_top: float, texts, skew: float = 0.0) -> list[Line]:
+    """Lyric lines directly below a staff, top to bottom (= verses).
+    On a tilted page (skew = tan(angle)) the staff's bounding box is taller than the staff and text
+    heights drift along the line, so heights are measured in the staff's own (tilted) frame."""
+    cx = (staff.x0 + staff.x1) / 2
+    lean = abs(skew) * (staff.x1 - staff.x0) / 2
+    bottom = staff.y1 - lean  # staff bottom at its centre
+    lo = bottom + 0.3 * staff.unit
+    hi = min(next_top + lean - 0.5 * staff.unit, bottom + 14 * staff.unit)
     cands = []
-    for txt, chars, y, h in texts:
+    for txt, chars, y_raw, h, x_c, _slope in texts:
+        y = y_raw - skew * (x_c - cx)
         if not (lo <= y <= hi):
             continue
         xs = [a for _, a, _ in chars] or [0]
@@ -237,7 +255,7 @@ def _lines_for_staff(staff: StaffBox, next_top: float, texts) -> list[Line]:
     # lyrics start close below the staff, verses follow each other closely; stop at a big gap
     out: list[Line] = []
     for ln in lines:
-        limit = (staff.y1 + 6 * staff.unit) if not out else (out[-1].y + 2.2 * max(ln.height, out[-1].height))
+        limit = (bottom + 6 * staff.unit) if not out else (out[-1].y + 2.2 * max(ln.height, out[-1].height))
         if ln.y > limit:
             break
         # expression text (italic words like "dolce") rarely spans the line; lyrics have several tokens
@@ -325,7 +343,7 @@ MAX_GAP_READS = 80  # per page; each is a recognition-only call (~10-50 ms)
 _gap_reads = 0
 
 
-def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image) -> None:
+def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image, skew: float = 0.0, cx: float = 0.0) -> None:
     """The text detector sometimes misses a short syllable (next to a stem, slur or hairpin). Where a
     note inside the line's span has no syllable nearby, read just that spot with the recognizer."""
     global _gap_reads
@@ -334,7 +352,6 @@ def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image) -> None:
     toks = sorted(ln.tokens, key=lambda t: t.x)
     lo, hi = toks[0].x0 - 3 * unit, toks[-1].x1 + 3 * unit
     h = max(ln.height, 1.6 * unit)
-    y0, y1 = int(max(0, ln.y - 0.75 * h)), int(min(image.shape[0], ln.y + 0.75 * h))
     added = []
     for nx in note_xs:
         if not (lo <= nx <= hi) or _gap_reads >= MAX_GAP_READS:
@@ -347,6 +364,8 @@ def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image) -> None:
         if b - a < unit:
             continue
         _gap_reads += 1
+        yc = ln.y + skew * (nx - cx)  # back to image coordinates on a tilted page
+        y0, y1 = int(max(0, yc - 0.75 * h)), int(min(image.shape[0], yc + 0.75 * h))
         try:
             r = _get_reader()(image[y0:y1, a:b], use_det=False, use_cls=False, use_rec=True)
             txt, score = (r.txts[0], r.scores[0]) if r.txts else ("", 0.0)
@@ -400,6 +419,7 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
     global _gap_reads
     _gap_reads = 0
     texts = read_text(image)
+    skew = page_skew(texts)
     placed = 0
     staff_lines = []
     for i, (si, k, st) in enumerate(staves):
@@ -409,11 +429,14 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
         # the next staff below (same system or the next system), for the text band's lower edge
         below = [s.y0 for (_, _, s) in staves if s.y0 > st.y1 + st.unit and s.x0 < st.x1 and s.x1 > st.x0]
         next_top = min(below) if below else float("inf")
-        lines = _lines_for_staff(st, next_top, texts)
+        lines = _lines_for_staff(st, next_top, texts, skew)
         staff_lines.append((st, notes, lines))
     # Verse numbers from the height below the staff rather than the order: a verse that only starts
     # later in a line (e.g. verse 2 of a chorale under the last notes) must not become verse 1.
-    firsts = [(ls[0].y - st.y1) / st.unit for st, _, ls in staff_lines if ls]
+    def bot(st):  # staff bottom at its centre (see _lines_for_staff)
+        return st.y1 - abs(skew) * (st.x1 - st.x0) / 2
+
+    firsts = [(ls[0].y - bot(st)) / st.unit for st, _, ls in staff_lines if ls]
     gaps = [(ls[k + 1].y - ls[k].y) / st.unit for st, _, ls in staff_lines for k in range(len(ls) - 1)]
     first_off = float(np.median(firsts)) if firsts else 0.0
     spacing = float(np.median(gaps)) if gaps else 0.0
@@ -422,12 +445,12 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
         for k, ln in enumerate(lines):
             v = k + 1
             if spacing > 0.5:
-                v = max(1, int(round(((ln.y - st.y1) / st.unit - first_off) / spacing)) + 1)
+                v = max(1, int(round(((ln.y - bot(st)) / st.unit - first_off) / spacing)) + 1)
             if numbered and v <= numbered[-1][0]:
                 v = numbered[-1][0] + 1
             numbered.append((v, ln))
         for verse, ln in numbered:
-            _fill_gaps(ln, [x for x, _ in notes], st.unit, image)
+            _fill_gaps(ln, [x for x, _ in notes], st.unit, image, skew, (st.x0 + st.x1) / 2)
             match = align(ln.tokens, [x for x, _ in notes], st.unit)
             for t, j in zip(ln.tokens, match):
                 if j is not None:
