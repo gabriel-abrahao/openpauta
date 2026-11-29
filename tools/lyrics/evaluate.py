@@ -58,12 +58,10 @@ def part_notes(path, with_info=False):
 
 
 def words_of(syl):
-    """[(text, syllabic)] -> words (a word ends at 'single'/'end' or when the next starts a new word)."""
+    """[(text, syllabic)] -> words as printed: a hyphen follows 'begin'/'middle' syllables (that is how
+    engravers render it, even where the corpus has 'begin' followed by 'begin'/'single')."""
     out, cur = [], ""
     for t, sy in syl:
-        if sy in ("single", "begin") and cur:
-            out.append(cur)
-            cur = ""
         cur += t
         if sy in ("single", "end"):
             out.append(cur)
@@ -210,6 +208,10 @@ def markdown(results):
         for v in r.get("voices", []):
             rows.append(f"| {name} | {v['voice']} | {v['gt']} | {pct(v['found'], v['gt'])} | {pct(v['found'], v['ocr'])} | "
                         f"{pct(v['aligned'], v['checked'])} | {pct(v['words_found'], v['words_gt'])} | {v['verses_gt']}/{v['verses_ocr']} |")
+    allv = [v for r in results.values() for v in r.get("voices", [])]
+    tot = {k: sum(v[k] for v in allv) for k in ("gt", "found", "ocr", "aligned", "checked", "words_found", "words_gt")}
+    rows.append(f"| **all** | {len(allv)} voices | {tot['gt']} | {pct(tot['found'], tot['gt'])} | {pct(tot['found'], tot['ocr'])} | "
+                f"{pct(tot['aligned'], tot['checked'])} | {pct(tot['words_found'], tot['words_gt'])} | |")
     rows.append("")
     rows.append("| fixture | syll. recall | precision | on right note | words | homr s | lyrics s |")
     rows.append("|---|---:|---:|---:|---:|---:|---:|")

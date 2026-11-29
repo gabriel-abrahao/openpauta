@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 ENABLED = True
+DEBUG = False  # log gap reads
 _installed = False
 _geometry: dict[str, list[list["StaffBox"]]] = {}  # image path -> systems -> staves
 _reader = None  # RapidOCR instance (set up by the caller or lazily)
@@ -154,7 +155,8 @@ def read_text(image) -> list[tuple]:
     out = []
     if r.boxes is None:
         return out
-    for box, txt, words in zip(r.boxes, r.txts, r.word_results):
+    scores = list(r.scores) if r.scores is not None else [1.0] * len(r.txts)
+    for box, txt, words, score in zip(r.boxes, r.txts, r.word_results, scores):
         box = np.asarray(box, dtype=float)
         y = float(box[:, 1].mean())
         h = float(box[:, 1].max() - box[:, 1].min())
@@ -162,11 +164,30 @@ def read_text(image) -> list[tuple]:
         for w in words:
             wb = np.asarray(w[2], dtype=float)
             ws.append((str(w[0]), float(wb[:, 0].min()), float(wb[:, 0].max())))
+        if score < 0.9 and len(ws) == 1 and len(txt.strip()) <= 6:
+            # A short word read with low confidence: often the box clips a letter ("for" -> "or", "lor").
+            # Read again with some margin around the box.
+            txt2 = _reread(image, box, h)
+            if txt2:
+                txt, ws = txt2, [(txt2, ws[0][1], ws[0][2])]
         x = float(box[:, 0].mean())
         dx = float(box[1, 0] - box[0, 0])
         slope = float(box[1, 1] - box[0, 1]) / dx if dx > 3 * max(h, 1) else None  # top edge, long boxes only
         out.append((str(txt), ws, y, h, x, slope))
     return out
+
+
+def _reread(image, box, h: float) -> str | None:
+    x0, x1 = int(max(0, box[:, 0].min() - 0.5 * h)), int(min(image.shape[1], box[:, 0].max() + 0.5 * h))
+    y0, y1 = int(max(0, box[:, 1].min() - 0.15 * h)), int(min(image.shape[0], box[:, 1].max() + 0.15 * h))
+    try:
+        r = _get_reader()(image[y0:y1, x0:x1], use_det=False, use_cls=False, use_rec=True)
+    except Exception:
+        return None
+    if not r.txts or r.scores[0] < 0.9:
+        return None
+    t = re.sub(r"\s*[-–]+\s*$", "-", r.txts[0].strip())
+    return t if len(t.split()) == 1 else None
 
 
 def page_skew(texts) -> float:
@@ -271,7 +292,7 @@ def align(tokens: list[Token], note_xs: list[float], unit: float) -> list[int | 
     m, k = len(tokens), len(note_xs)
     if m == 0 or k == 0:
         return [None] * m
-    skip = 4.0 * unit  # cost of dropping a syllable
+    skip = 5.0 * unit  # cost of dropping a syllable
     INF = float("inf")
     # dp[i][j]: best cost using tokens[:i] and notes[:j]
     dp = np.full((m + 1, k + 1), INF)
@@ -280,13 +301,17 @@ def align(tokens: list[Token], note_xs: list[float], unit: float) -> list[int | 
     for i in range(1, m + 1):
         dp[i, 0] = dp[i - 1, 0] + skip
         choice[i, 0] = 1
-        tx = tokens[i - 1].x
+        t = tokens[i - 1]
+        tx = t.x
         for j in range(1, k + 1):
             best, how = dp[i, j - 1], 0
             if dp[i - 1, j] + skip < best:
                 best, how = dp[i - 1, j] + skip, 1
-            d = abs(tx - note_xs[j - 1])
-            if d < 5 * unit and dp[i - 1, j - 1] + d < best:
+            # homr's note positions are rough: distance to the syllable's extent, centre as tie-break
+            nx = note_xs[j - 1]
+            edge = max(0.0, t.x0 - nx, nx - t.x1) if t.x1 > t.x0 else abs(tx - nx)
+            d = edge + 0.3 * abs(tx - nx)
+            if d < 6 * unit and dp[i - 1, j - 1] + d < best:
                 best, how = dp[i - 1, j - 1] + d, 2
             dp[i, j], choice[i, j] = best, how
     res: list[int | None] = [None] * m
@@ -345,46 +370,117 @@ _gap_reads = 0
 
 def _fill_gaps(ln: Line, note_xs: list[float], unit: float, image, skew: float = 0.0, cx: float = 0.0) -> None:
     """The text detector sometimes misses a short syllable (next to a stem, slur or hairpin). Where a
-    note inside the line's span has no syllable nearby, read just that spot with the recognizer."""
+    note inside the line's span has no syllable nearby, read the empty stretch between the neighbouring
+    syllables with the recognizer (homr's note positions are approximate, so the whole gap is read,
+    not just the spot under the note)."""
     global _gap_reads
     if not ln.tokens or image is None:
         return
+    import cv2
+
     toks = sorted(ln.tokens, key=lambda t: t.x)
     lo, hi = toks[0].x0 - 3 * unit, toks[-1].x1 + 3 * unit
     h = max(ln.height, 1.6 * unit)
-    added = []
+    added: list[Token] = []
+    done: set[tuple[int, int]] = set()
     for nx in note_xs:
         if not (lo <= nx <= hi) or _gap_reads >= MAX_GAP_READS:
             continue
         if any(t.x0 - 0.6 * unit <= nx <= t.x1 + 0.6 * unit for t in toks + added):
             continue
-        left = max([t.x1 for t in toks + added if t.x1 <= nx] + [nx - 3 * unit])
-        right = min([t.x0 for t in toks + added if t.x0 >= nx] + [nx + 3 * unit])
-        a, b = int(max(0, left + 2, nx - 3 * unit)), int(min(image.shape[1], right - 2, nx + 3 * unit))
-        if b - a < unit:
+        left = max([t.x1 for t in toks + added if t.x1 <= nx] + [nx - 6 * unit])
+        right = min([t.x0 for t in toks + added if t.x0 >= nx] + [nx + 6 * unit])
+        a, b = int(max(0, left + 2, nx - 6 * unit)), int(min(image.shape[1], right - 2, nx + 6 * unit))
+        if b - a < unit or (a, b) in done:
             continue
+        done.add((a, b))
+        _log("gap", round(nx), a, b) if DEBUG else None
         _gap_reads += 1
         yc = ln.y + skew * (nx - cx)  # back to image coordinates on a tilted page
         y0, y1 = int(max(0, yc - 0.75 * h)), int(min(image.shape[0], yc + 0.75 * h))
+        crop = image[y0:y1, a:b]
+        # where is the ink? (ignore stems/bar lines: components taller than a letter)
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        n, _lab, stats, _c = cv2.connectedComponentsWithStats((gray < 128).astype(np.uint8), connectivity=8)
+        boxes = [st for st in stats[1:] if st[3] < 0.9 * h and st[4] >= 4]
+        dashes = [st for st in boxes if st[3] <= max(2, 0.15 * h) and st[2] >= 2.5 * st[3]]
+        boxes = [st for st in boxes if not any(st is d for d in dashes)]
+        if not boxes:
+            continue
+        ix0 = min(st[0] for st in boxes)
+        ix1 = max(st[0] + st[2] for st in boxes)
+        dash_before = any(d[0] + d[2] <= ix0 for d in dashes)
         try:
-            r = _get_reader()(image[y0:y1, a:b], use_det=False, use_cls=False, use_rec=True)
+            r = _get_reader()(crop, use_det=False, use_cls=False, use_rec=True)
             txt, score = (r.txts[0], r.scores[0]) if r.txts else ("", 0.0)
         except Exception:
             continue
-        txt = (txt or "").strip().lstrip("-–").strip()
-        if score < 0.8 or not _SYLLABLE.fullmatch(txt) or _DYNAMICS.match(txt.rstrip("-")):
+        txt = re.sub(r"\s*[-–]+\s*$", "-", (txt or "").strip().lstrip("-–").strip())  # "for -" -> "for-"
+        if score < 0.8 or not _SYLLABLE.fullmatch(txt) or _DYNAMICS.match(txt.rstrip("-")) or _NON_LATIN.search(txt):
             continue
         hy = txt.endswith("-")
         txt = txt.rstrip("-").strip()
         if not txt:
             continue
-        added.append(Token(txt, (a + b) / 2, hyphen_after=hy, x0=a, x1=b))
+        # the text sits left of a trailing hyphen: estimate its extent from the character count
+        w_txt = (ix1 - ix0) * (len(txt) / (len(txt) + 1.5) if hy else 1.0)
+        added.append(Token(txt, a + ix0 + w_txt / 2, hyphen_after=hy, hyphen_before=dash_before, x0=a + ix0, x1=a + ix0 + w_txt))
     if added:
         ln.tokens = sorted(ln.tokens + added, key=lambda t: t.x)
         # a gap syllable between two parts of a hyphenated word belongs to that word
         for i, t in enumerate(ln.tokens):
             if t in added and i > 0 and ln.tokens[i - 1].hyphen_after:
                 t.hyphen_before = True
+
+
+def _find_hyphens(ln: Line, image, unit: float, skew: float = 0.0, cx: float = 0.0) -> None:
+    """The text detector often drops the lone hyphens between syllables ("mei  -  nes"), which turns one
+    word into two. Look at the pixels between neighbouring syllables: a short, thin horizontal stroke at
+    mid-letter height is a hyphen. (A long stroke at the baseline is a melisma line: not a hyphen.)"""
+    if image is None or len(ln.tokens) < 2:
+        return
+    import cv2
+
+    h = max(ln.height, 1.2 * unit)
+
+    def ink(x0, x1, yc):
+        y0, y1 = int(max(0, yc - 0.7 * h)), int(min(image.shape[0], yc + 0.7 * h))
+        crop = image[y0:y1, int(max(0, x0)):int(min(image.shape[1], x1))]
+        if crop.size == 0:
+            return None, y0
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        return (gray < 128).astype(np.uint8), y0
+
+    for a, b in zip(ln.tokens, ln.tokens[1:]):
+        if a.hyphen_after or b.hyphen_before:
+            a.hyphen_after = b.hyphen_before = True
+            continue
+        x0, x1 = a.x1 + 2, b.x0 - 2
+        if x1 - x0 < 0.25 * h:
+            continue
+        yc = ln.y + skew * ((x0 + x1) / 2 - cx)
+        # vertical middle of the letters next to the gap (the skew estimate and box centres are rough)
+        mids = []
+        for t in (a, b):
+            m, y0 = ink(t.x0, t.x1, yc)
+            if m is not None and m.any():
+                prof = m.sum(axis=1).astype(float)
+                mids.append(y0 + float(np.searchsorted(np.cumsum(prof), prof.sum() / 2)))  # median ink row
+        if not mids:
+            continue
+        mid = float(np.mean(mids))
+        m, y0 = ink(x0, x1, mid)
+        if m is None:
+            continue
+        n, _lab, stats, cents = cv2.connectedComponentsWithStats(m, connectivity=8)
+        for k in range(1, n):
+            x, _, w, hh, _area = stats[k]
+            cy = cents[k][1] + y0
+            if x == 0 or x + w >= m.shape[1]:  # touches a neighbour: part of a letter (or a misplaced box edge)
+                continue
+            if 0.15 * h <= w <= 1.0 * h and hh <= max(2, 0.15 * h) and w >= 2.5 * hh and abs(cy - mid) <= 0.2 * h:
+                a.hyphen_after = b.hyphen_before = True
+                break
 
 
 def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
@@ -451,6 +547,7 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
             numbered.append((v, ln))
         for verse, ln in numbered:
             _fill_gaps(ln, [x for x, _ in notes], st.unit, image, skew, (st.x0 + st.x1) / 2)
+            _find_hyphens(ln, image, st.unit, skew, (st.x0 + st.x1) / 2)
             match = align(ln.tokens, [x for x, _ in notes], st.unit)
             for t, j in zip(ln.tokens, match):
                 if j is not None:

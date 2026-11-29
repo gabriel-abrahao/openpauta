@@ -25,23 +25,29 @@ Timings on a 2-core Xeon 2.3 GHz container (Python, not Pyodide).
 
 ## Checkpoint 1: baseline (lyrics.py as left by the previous session, commit 09153ae)
 
+(Words re-scored with the final word metric, which follows the printed hyphens: the music21 corpus
+sometimes has `begin` followed by `begin`/`single`, e.g. "for-got" in *prayer*, and Verovio prints a hyphen
+after every `begin`.)
+
 | fixture | voice | GT syll. | syll. recall | precision | on right note | words | verses GT/OCR |
 |---|---|---:|---:|---:|---:|---:|---|
 | aloha | Solo Voice | 36 | 89% | 94% | 86% | 85% | 2/2 |
 | chorale269 | Soprano | 27 | 96% | 100% | 96% | 59% | 2/2 |
-| dichterliebe2 | MusicXML Part | 29 | 93% | 100% | 93% | 87% | 1/1 |
-| jeanie | Electric Piano | 57 | 98% | 100% | 93% | 96% | 2/2 |
-| prayer | Soprano I | 19 | 89% | 94% | 89% | 75% | 1/1 |
-| prayer | Soprano II | 19 | 84% | 89% | 79% | 75% | 1/1 |
-| prayer | Alto I | 19 | 95% | 95% | 89% | 88% | 1/1 |
-| prayer | Alto II | 19 | 89% | 89% | 89% | 69% | 1/1 |
+| dichterliebe2 | MusicXML Part | 29 | 93% | 100% | 93% | 80% | 1/1 |
+| jeanie | Electric Piano | 57 | 98% | 100% | 93% | 98% | 2/2 |
+| prayer | Soprano I | 19 | 89% | 94% | 89% | 73% | 1/1 |
+| prayer | Soprano II | 19 | 84% | 89% | 79% | 53% | 1/1 |
+| prayer | Alto I | 19 | 95% | 95% | 89% | 87% | 1/1 |
+| prayer | Alto II | 19 | 89% | 89% | 89% | 67% | 1/1 |
+| **all** | 8 voices | 225 | 93% | 96% | 90% | 80% | |
 | fixture | syll. recall | precision | on right note | words | homr s | lyrics s |
 |---|---:|---:|---:|---:|---:|---:|
-| aloha | 89% | 94% | 86% | 85% | (cached) | 4.6 |
-| chorale269 | 96% | 100% | 96% | 59% | (cached) | 4.1 |
-| dichterliebe2 | 93% | 100% | 93% | 87% | (cached) | 3.4 |
-| jeanie | 98% | 100% | 93% | 96% | (cached) | 4.1 |
-| prayer | 89% | 92% | 87% | 77% | (cached) | 6.6 |
+| aloha | 89% | 94% | 86% | 85% | (cached) | 4.8 |
+| chorale269 | 96% | 100% | 96% | 59% | (cached) | 4.5 |
+| dichterliebe2 | 93% | 100% | 93% | 80% | (cached) | 3.5 |
+| jeanie | 98% | 100% | 93% | 98% | (cached) | 4.3 |
+| prayer | 89% | 92% | 87% | 70% | (cached) | 6.3 |
+
 
 Remaining differences (from `diff.py`):
 
@@ -88,3 +94,78 @@ Error classes, biggest first:
 Verse counts are all right (2/2 for aloha, chorale, jeanie). The earlier "lyrics missing on most voices in
 the second system" problem is not present any more on these fixtures (prayer: all 4 voices 84–95 %
 recall, second system included).
+
+## Checkpoint 2: cheap fixes (commit after 2ceea73)
+
+Changes in `src/omr/py/lyrics.py`:
+
+1. **Hyphens from pixels** (`_find_hyphens`): between neighbouring syllables, a short thin horizontal
+   stroke at mid-letter height (measured from the ink of the neighbouring letters, not from box centres)
+   that does not touch either neighbour is a hyphen. Fixes most word splits.
+2. **Re-reading low-confidence short words** (`_reread`): a word read with score < 0.9 is recognised
+   again from a crop with margins ("or"/"lor" -> "for").
+3. **Gap filling reads the whole gap** between the neighbouring syllables (homr's note x is often 3-4
+   staff spaces off), places the new syllable at its ink, accepts "for -" (trailing hyphen after a space),
+   recognises a dash in the gap as hyphen-before, and rejects non-Latin readings ("一" for a melisma line).
+4. **Alignment cost** uses the distance from the note to the syllable's extent (+0.3 x centre distance) and
+   a slightly higher cost for dropping a syllable (5 vs 4 staff spaces), so a syllable is not dropped just
+   because homr placed its note a few spaces too far left.
+
+| fixture | voice | GT syll. | syll. recall | precision | on right note | words | verses GT/OCR |
+|---|---|---:|---:|---:|---:|---:|---|
+| aloha | Solo Voice | 36 | 89% | 94% | 86% | 85% | 2/2 |
+| chorale269 | Soprano | 27 | 96% | 100% | 96% | 94% | 2/2 |
+| dichterliebe2 | MusicXML Part | 29 | 97% | 100% | 97% | 87% | 1/1 |
+| jeanie | Electric Piano | 57 | 100% | 100% | 95% | 100% | 2/2 |
+| prayer | Soprano I | 19 | 100% | 100% | 100% | 100% | 1/1 |
+| prayer | Soprano II | 19 | 95% | 100% | 84% | 87% | 1/1 |
+| prayer | Alto I | 19 | 100% | 100% | 95% | 100% | 1/1 |
+| prayer | Alto II | 19 | 95% | 95% | 95% | 80% | 1/1 |
+| **all** | 8 voices | 225 | 96% | 99% | 93% | 93% | |
+| fixture | syll. recall | precision | on right note | words | homr s | lyrics s |
+|---|---:|---:|---:|---:|---:|---:|
+| aloha | 89% | 94% | 86% | 85% | (cached) | 4.6 |
+| chorale269 | 96% | 100% | 96% | 94% | (cached) | 4.2 |
+| dichterliebe2 | 97% | 100% | 97% | 87% | (cached) | 3.5 |
+| jeanie | 100% | 100% | 95% | 100% | (cached) | 4.4 |
+| prayer | 97% | 99% | 93% | 92% | (cached) | 6.2 |
+
+
+Remaining differences:
+
+```
+== aloha
+verse 1: GT 19 / OCR 18
+   replace  GT ['ka', 'u']  OCR ['kau']
+verse 2: GT 17 / OCR 16
+   replace  GT ['through', 'the']  OCR ['throughthe']
+== chorale269
+verse 1: GT 12 / OCR 12
+verse 2: GT 15 / OCR 14
+   delete   GT ['o']  OCR []
+== dichterliebe2
+verse 1: GT 29 / OCR 28
+   delete   GT ['de']  OCR []
+== jeanie
+verse 1: GT 29 / OCR 29
+verse 2: GT 28 / OCR 28
+== prayer
+verse 1: GT 76 / OCR 75
+   delete   GT ['not']  OCR []
+   replace  GT ['our']  OCR ['öur']
+```
+
+Before -> after (all 8 voices, 225 syllables): syllable recall 93% -> 96%, precision 96% -> 99%,
+on the right note 90% -> 93%, whole words 80% -> 93%. Lyrics step: 3.5-7 s per page in CPython
+(2 cores), almost all of it RapidOCR's full-page text detection; the gap reads/re-reads add < 1 s.
+
+Still open (not cheap):
+
+- Merged words where the space is narrow ("throughthe", "kau"): would need splitting a token across two
+  notes using character boxes.
+- Accents from nearby symbols ("Öur"): can't be dropped without breaking German umlauts.
+- Syllables lost because homr missed/merged the note (dichterliebe "de"? and "und" at the line end).
+- Melisma extender lines are not used (a syllable followed by an extender should stay on its first note
+  and leave the following notes empty; the DP already leaves them empty).
+- These are clean engraved renderings; on phone photos the text detector will miss more and homr's
+  note positions get worse. Expect noticeably lower numbers there; the result stays "needs review".
