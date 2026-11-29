@@ -410,3 +410,7 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .page-row { gap: 6px; min-width: 0; }
 .page-row .icon-btn { flex: none; min-width: 0; width: 32px; height: 32px; padding: 0; }
 .page-row .page-thumb { width: 52px; height: 40px; }
+
+/* Rows with a hint line underneath: the hint belongs to the row, with room to breathe */
+.sheet-row:has(+ .hint:not(:empty):not([hidden])) { border-bottom: 0; }
+.sheet-row + .hint:not(:empty):not([hidden]) { margin: 2px 0 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
