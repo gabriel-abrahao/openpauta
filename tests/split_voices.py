@@ -3,7 +3,7 @@ Split voices into separate tracks (headless Chrome).
 
 Usage: npm run build && npx vite preview --port 4230 & APP_URL=http://localhost:4230/ python3 tests/split_voices.py
 
-a) OCR of tests/fixtures/staves/piano-intro.png → 3 tracks (Voice 1, Voice 2, Piano) automatically
+a) OCR of tests/fixtures/staves/piano-intro.png → 3 tracks (Soprano, Alto, Piano — named from the S/A labels) automatically
 b) sa-voices.musicxml (soprano = voice 1, alto = voice 2 on one staff) → ⑂ "Split voices" → 2 tracks,
    first notes A4 / F#4; playback runs; piano-keyboard toggles per track
 c) sa-chords.musicxml → split chords top/bottom → 2 tracks (A4 / F#4)
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".ocr-panel", state="detached", timeout=900000)
     card = pg.locator(".score-card", has_text="piano-intro").first.inner_text()
     tracks = pg.locator(".score-card", has_text="piano-intro").first.locator(".score-tracks").get_attribute("aria-label")
-    check(tracks == "3 tracks: Voice 1, Voice 2, Piano", f"a) OCR piano-intro → 3 tracks ({time.time() - t:.0f}s): {card.splitlines()[1:3]}")
+    check(tracks == "3 tracks: Soprano, Alto, Piano", f"a) OCR piano-intro → 3 tracks ({time.time() - t:.0f}s): {tracks}")
 
     # b) split voices on one staff
     pg.set_input_files("input[type=file]", str(FIX / "split" / "sa-voices.musicxml"))
