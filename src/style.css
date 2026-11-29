@@ -346,6 +346,7 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .verse-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .verse-chips[hidden] { display: none; }
 .verse-chips-label { font-size: .8rem; color: var(--muted); margin-right: 2px; }
+@media (max-width: 400px) { .verse-chips-label { display: none; } .verse-chip { min-width: 32px; padding: 0 7px; } }
 .verse-chip { min-width: 34px; height: 32px; padding: 0 9px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: .9rem; font-variant-numeric: tabular-nums; cursor: pointer; }
 .verse-chip[aria-checked='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
 .lyrics-line.stacked { padding-top: 8px; padding-bottom: 8px; }

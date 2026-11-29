@@ -219,3 +219,11 @@ Real scan sanity check (no ground truth): the public-domain Dichterliebe 2-page 
 (`tests/fixtures/multi/`) gives the voice part's text with correct hyphenation (e.g. "Im Wun-der-schönen
 Mo-nat Mai, als al-le Knos-pen spran-gen, ..."); a copyright footer that first landed on the piano part is
 now filtered (footer/URL words).
+
+## Checkpoint: staff labels + grand staves split for lyrics (branch staff-labels)
+
+`staff_systems.py` now reads staff labels and places the staves of partial systems by label/clef/pitch;
+`lyrics.py` uses the two staves of a grand staff as separate text bands. Fresh run (homr re-run) of the
+five fixtures: identical numbers to the previous checkpoint (all voices: recall 96%, precision 99%,
+on right note 93%, words 93%; per fixture unchanged). Label reading costs 0.03–0.33 s per page
+(1–12 recognizer calls, no detector). Partial systems are scored by `tools/partial/evaluate.py`.

@@ -20,10 +20,18 @@ Fix, installed by `install()`:
    staves are usually the upper ones (voices/solo instruments resting while the accompaniment
    plays).
 
+3. Staves of systems with fewer staves are placed by their labels ("Tenor 2", later "T2", read left
+   of each staff with RapidOCR), else by clef and pitch range of the nearest full system; the
+   bottom-most position is only the last tie-break. Two bracketed staves that homr read as one grand
+   staff are split again when their labels name two voices ("T1"/"T2") or when a single staff of
+   another system has no other place to go. The labels also name the parts (see section below).
+
 Limits: needs the systemic bar line to be visible (true for standard engraving, also when it is
 grey/blurred from a screenshot); if a reduced system's staves really belong to the upper parts,
-the bottom-most guess is wrong; two staves joined by a bracket may still be read as one
-two-staff part (e.g. "Part I/Part II" as one part with two staves).
+the bottom-most guess (used only when labels, clef and pitch don't tell) is wrong; two staves
+joined by a bracket may still be read as one two-staff part when they have no labels (e.g. "Part I"
+/ "Part II" printed above the staves, which are not read). Labels are read only left of a staff;
+treble-8 and treble clefs look the same to homr.
 """
 
 from __future__ import annotations

@@ -65,3 +65,12 @@ From the OpenScore Lieder corpus (https://github.com/OpenScore/Lieder), CC0 1.0:
 - `just-for-today.ms4.mscz` (MuseScore 4.6), `just-for-today.ms3.mscx` (same song, MuseScore 3 format 3.02),
   `just-for-today.ref.mxl` (OpenScore's MusicXML export, used as reference) — Jane Bingham Abbott, "Just for Today" (lc6583477)
 - `lindenbaum.ms4.mscz` (MuseScore 4.6) + `lindenbaum.ref.mxl` — Schubert, Winterreise D.911 No. 5 "Der Lindenbaum" (lc5016466)
+
+## partial/ — a solo staff before the choir (staff labels, stacked verses)
+
+`shanty.{musicxml,png,pdf}`: "Drunken Sailor", traditional sea shanty (text and tune public domain); the
+melody variant and the TTBB setting were written for these tests (same licence as the repository).
+Built by `make_fixtures.py` (music21), rendered with Verovio (`condense: auto`, empty staves hidden).
+Systems 1–3 show only the "Tenor 2" staff (labelled "Tenor 2", later "T2") with four stacked verses;
+systems 4–5 show all four staves labelled T1, T2, B1, B2 (two bracketed pairs, which homr reads as
+grand staves). Used by `tests/ocr_partial.py` (on-device) and `tools/partial/evaluate.py` (server path).

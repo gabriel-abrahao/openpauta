@@ -205,6 +205,7 @@ export function createLyricsView(host: LyricsHost) {
     // gets a row inside each line.
     const lead = syls.filter((sy, i) => i === 0 || syls[i - 1].key !== sy.key);
     const starts: number[] = []; // index into lead where a line starts
+    const stacked = shown.length > 1;
     let sylsInLine = 0;
     for (let i = 0; i < lead.length; i++) {
       const sy = lead[i];
@@ -212,13 +213,14 @@ export function createLyricsView(host: LyricsHost) {
       const gap = prev ? sy.beat.absolutePlaybackStart - (prev.beat.absolutePlaybackStart + prev.beat.playbackDuration) : 0;
       const punct = prev && /[.,;:!?…]["'»”)]*$/.test(prev.text) && sylsInLine >= 6;
       const inWord = prev && (prev.syllabic === 'begin' || prev.syllabic === 'middle');
-      if (!starts.length || (!inWord && (gap >= HALF_NOTE || punct || sylsInLine >= 16))) {
+      // stacked verses rarely have punctuation in common: also end a line after a long note (phrase end)
+      const held = stacked && prev && prev.beat.playbackDuration >= HALF_NOTE && sylsInLine >= 6;
+      if (!starts.length || (!inWord && (gap >= HALF_NOTE || punct || held || sylsInLine >= (stacked ? 12 : 16)))) {
         starts.push(i);
         sylsInLine = 0;
       }
       sylsInLine++;
     }
-    const stacked = shown.length > 1;
     let si = 0;
     for (let li = 0; li < starts.length; li++) {
       const from = lead[starts[li]].key;
