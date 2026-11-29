@@ -78,6 +78,28 @@ Each singer can get a track of their own:
 - Any score: 🎚 → ⑂ next to a track → split its staves into separate tracks, the two voices of a staff
   (stems up / down), or two-note chords into top / bottom notes. "Undo split" in the same list restores the original.
 
+## How this was made (disclaimer)
+Pauta was mostly **vibe coded**: nearly all of the code, tests and documentation were written by an AI
+assistant (Claude, by Anthropic), directed, tried out and reviewed by a human who needed the app for choir practice.
+Most features have automated browser tests, but the code has not had a line-by-line human review, so expect
+rough edges, report bugs in the issues, and check anything important (especially OCR results) against the original score.
+
+## Thanks
+Pauta is only a thin layer over excellent free software. Thank you to the people behind:
+
+- **[alphaTab](https://alphatab.net)** – renders the scores, plays them with its built-in synthesizer and drives the cursor.
+- **[homr](https://github.com/liebharc/homr)** – the optical music recognition that turns pictures and PDFs into scores, and the datasets it was trained on (DeepScoresV2, OpenScore, GrandStaff, Camera-PrIMuS, PDMX, MuseTrainer).
+- **[webmscore](https://github.com/LibreScore/webmscore)** and **[MuseScore](https://musescore.org)** – open MuseScore files right in the browser.
+- **[Pyodide](https://pyodide.org)** and **[ONNX Runtime](https://onnxruntime.ai)** – run the OCR engine on the phone, offline.
+- **[RapidOCR](https://github.com/RapidAI/RapidOCR)** – reads song titles from the page.
+- **[pdf.js](https://mozilla.github.io/pdf.js/)**, **[OpenCV](https://opencv.org)**, **[NumPy](https://numpy.org)**, **[Pillow](https://python-pillow.org)** and **[pypdfium2](https://github.com/pypdfium2-team/pypdfium2)** – image and PDF handling.
+- **[Dexie](https://dexie.org)**, **[fflate](https://github.com/101arrowz/fflate)**, **[Workbox](https://developer.chrome.com/docs/workbox)**, **[Vite](https://vitejs.dev)** and **[vite-plugin-pwa](https://vite-pwa-org.netlify.app)** – storage, backups, offline support and the build.
+- **[Bravura](https://github.com/steinbergmedia/bravura)** (music font) and the **Sonivox** SoundFont, bundled with alphaTab.
+- **[PyInstaller](https://pyinstaller.org)** – packages the Windows desktop app.
+- **[OpenScore](https://openscore.cc)**, the **[music21](https://www.music21.org)** corpus, **[Verovio](https://www.verovio.org)** and **[Audiveris](https://github.com/Audiveris/audiveris)** – public-domain scores, renderings and example scans used for testing.
+
+Licenses of all of these: `THIRD_PARTY_NOTICES.md`.
+
 ## License
 Pauta is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
 study, modify and share it; if you distribute it, or run a modified version for others over a network,
