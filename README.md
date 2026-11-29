@@ -18,6 +18,15 @@ Formerly called "Sheet Music Player".
 - **Hear each voice.**
   Mute, solo or rename any part, pick your own voice in My Voice mode to hear it highlighted, loop tricky bars with a speed ramp, and get your starting note before you sing.
 
+<table>
+  <tr>
+    <td align="center"><a href="docs/gifs/play.gif"><img src="docs/gifs/play.gif" width="200" alt="Opening a four-part chorale, playing it with the cursor following, and soloing the alto in the tracks panel"></a><br><sub>Play and follow</sub></td>
+    <td align="center"><a href="docs/gifs/myvoice.gif"><img src="docs/gifs/myvoice.gif" width="200" alt="Choosing Alto in My Voice with Mine + faded, so the alto notes are coloured and the others grey, then playing"></a><br><sub>My Voice</sub></td>
+    <td align="center"><a href="docs/gifs/lyrics.gif"><img src="docs/gifs/lyrics.gif" width="200" alt="Switching to the lyrics view and playing with the piano keyboard docked; the sung syllable is highlighted"></a><br><sub>Lyrics view</sub></td>
+    <td align="center"><a href="docs/gifs/ocr.gif"><img src="docs/gifs/ocr.gif" width="200" alt="Adding two pictures of sheet music, combining them into one score, the OCR progress panel, and the recognized score"></a><br><sub>Import a picture</sub></td>
+  </tr>
+</table>
+
 **Live:** https://gabriel-abrahao.github.io/sheet-music-playe/
 
 ## Features
