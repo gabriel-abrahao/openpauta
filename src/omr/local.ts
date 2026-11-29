@@ -3,6 +3,7 @@ import { MODEL_CACHE, RUNTIME_CACHE, type OcrProgress, type OmrManifest } from '
 import { grantedFolder } from '../storage/folder';
 import { readFile } from '../storage/fsAccess';
 import { isPagesBundle, isPdf, readPagesBundle } from './pages';
+import { getSettings } from '../settings';
 
 export type { OcrProgress } from './protocol';
 export type ProgressFn = (p: OcrProgress) => void;
@@ -11,11 +12,13 @@ const BASE = new URL('./', document.baseURI).href;
 
 /** Optional tuning/diagnostic overrides, e.g. localStorage['smp.ocrOpts'] = '{"threads":2,"lazy":false}'. */
 function ocrOpts(): Record<string, unknown> {
+  let o: Record<string, unknown> = {};
   try {
-    return JSON.parse(localStorage.getItem('smp.ocrOpts') ?? '{}');
+    o = JSON.parse(localStorage.getItem('smp.ocrOpts') ?? '{}');
   } catch {
-    return {};
+    /* ignore */
   }
+  return { lyrics: getSettings().ocrLyrics !== false, ...o };
 }
 const SEC_PER_PAGE_KEY = 'smp.ocrSecPerPage';
 const DEFAULT_SEC_PER_PAGE = 90; // measured ~60–95 s/page on a 2-core laptop; refined after each run

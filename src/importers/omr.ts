@@ -128,7 +128,12 @@ async function importViaServer(file: File, base: string): Promise<ImportResult> 
     try {
       res = await fetch(new URL('/omr', base), {
         method: 'POST',
-        headers: { 'X-Filename': file.name, 'Content-Type': 'application/octet-stream' },
+        headers: {
+          'X-Filename': file.name,
+          'Content-Type': 'application/octet-stream',
+          // Only sent when switched off: servers from before lyrics support don't allow the header (CORS).
+          ...(getSettings().ocrLyrics === false ? { 'X-Lyrics': '0' } : {}),
+        },
         body: file,
         signal: ctrl.signal,
       });
@@ -215,6 +220,10 @@ function toResult(file: File, rawXml: string, pages: number, warnings: string[],
       composer: score.artist?.replace(/\u00a0/g, ' ').trim() || undefined,
       tracks: score.tracks.map((t, i) => t.name?.replace(/\u00a0/g, ' ').trim() || `Track ${i + 1}`),
       status: 'needs-review',
-      warnings: [`Recognized from ${pages} page(s)`, ...warnings],
+      warnings: [
+        `Recognized from ${pages} page(s)`,
+        ...(/<lyric[\s>]/.test(musicxml) ? ['Lyrics were read by OCR: check spelling and which note each syllable is on'] : []),
+        ...warnings,
+      ],
     };
 }

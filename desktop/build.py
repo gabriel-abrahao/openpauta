@@ -40,6 +40,7 @@ args = [
     "--collect-all=homr",  # code + ONNX models
     f"--paths={ROOT / 'src' / 'omr' / 'py'}",  # staff_systems.py: our homr fixes, shared with the web app
     "--hidden-import=staff_systems",
+    "--hidden-import=lyrics",  # lyrics under the staves (src/omr/py/lyrics.py)
     "--collect-all=rapidocr",  # imported by homr (title detection) – config files
     "--collect-binaries=onnxruntime",
     "--exclude-module=tkinter",

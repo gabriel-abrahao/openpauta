@@ -15,6 +15,7 @@ import type { FsDirHandle } from '../storage/fsAccess';
 export interface OcrOpts {
   lazy?: boolean; // keep model outputs (KV cache) on the JS side
   threads?: number; // override onnxruntime thread count
+  lyrics?: boolean; // read lyrics under the staves (default on; needs the RapidOCR models)
 }
 
 type InMsg =
@@ -63,7 +64,7 @@ async function writeFolderFile(path: string, buf: ArrayBuffer): Promise<boolean>
 
 declare const self: DedicatedWorkerGlobalScope & {
   omrBridge: unknown;
-  omrPage: (page: number, pages: number) => void;
+  omrPage: (page: number, pages: number, detail?: string) => void;
 };
 
 interface PyodideLike {
@@ -82,11 +83,11 @@ const progress = (p: OcrProgress) => post({ type: 'progress', progress: p });
 let curPage = 0;
 let curPages = 0;
 let staff = 0;
-self.omrPage = (page: number, pages: number) => {
+self.omrPage = (page: number, pages: number, detail?: string) => {
   curPage = page;
   curPages = pages;
   staff = 0;
-  progress({ stage: 'page', page, pages, detail: 'Finding staves and notes' });
+  progress({ stage: 'page', page, pages, detail: detail ?? 'Finding staves and notes' });
 };
 
 const TA = { float32: Float32Array, float16: Uint16Array, int64: BigInt64Array, int32: Int32Array, bool: Uint8Array } as const;
@@ -364,6 +365,7 @@ if (!isOrtThread) self.onmessage = async (ev: MessageEvent<InMsg>) => {
     py.globals.set('omr_paths', py.toPy(paths));
     stats = {};
     const tStart = performance.now();
+    await py.runPythonAsync(`driver.LYRICS = ${opts.lyrics === false ? 'False' : 'True'}`);
     await py.runPythonAsync('omr_result = driver.recognize(list(omr_paths))');
     const totalMs = performance.now() - tStart;
     const res = py.globals.get('omr_result');
