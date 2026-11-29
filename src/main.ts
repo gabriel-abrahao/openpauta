@@ -5,6 +5,7 @@ import { requestPersistentStorage } from './storage/persistence';
 import { syncFolder } from './storage/folder';
 import { setupPwa } from './pwa';
 import { piano } from './ui/piano';
+import { clearStaleProgressNotification } from './omr/background';
 
 const root = document.getElementById('app')!;
 let cleanup: (() => void) | null = null;
@@ -27,3 +28,5 @@ void requestPersistentStorage();
 // If a storage folder is connected (and still permitted), merge it with the browser copy.
 void syncFolder().then((r) => r.restored && window.dispatchEvent(new Event('library-changed'))).catch(() => {});
 setupPwa();
+// An OCR progress notification left over from a killed session is stale (the library offers to resume).
+clearStaleProgressNotification();

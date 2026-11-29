@@ -15,6 +15,7 @@ import {
 import type { OcrProgress } from '../omr/protocol';
 import { h, toast } from './dom';
 import { askOcrConsent, OcrPanel } from './ocrPanel';
+import { sheetHandle } from './sheet';
 
 export type SpeedTestKind = 'small' | 'page';
 const SAMPLES: Record<SpeedTestKind, { file: string; label: string }> = {
@@ -100,7 +101,7 @@ export async function runSpeedTest(kind: SpeedTestKind): Promise<void> {
     const tEnd = performance.now();
     const d = getLastOcrDiagnostics();
     const lines = [
-      `Sheet Music Player — OCR speed test (${sample.label})`,
+      `Pauta — OCR speed test (${sample.label})`,
       `Date: ${new Date().toISOString()}`,
       '',
       ...deviceLines(),
@@ -130,7 +131,7 @@ export async function runSpeedTest(kind: SpeedTestKind): Promise<void> {
     report = lines.join('\n');
   } catch (e) {
     report = [
-      `Sheet Music Player — OCR speed test (${sample.label}) FAILED`,
+      `Pauta — OCR speed test (${sample.label}) FAILED`,
       `Error: ${(e as Error).message}`,
       `After: ${s(performance.now() - t0)}`,
       '',
@@ -174,7 +175,7 @@ function showReport(text: string) {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Speed test results' },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'speedTest', onClose: close }),
     h('div', { class: 'sheet-title' }, 'Speed test results'),
     pre,
     h(

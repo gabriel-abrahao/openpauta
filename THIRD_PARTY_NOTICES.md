@@ -1,6 +1,6 @@
 # Third-party notices
 
-Sheet Music Player is licensed under the **GNU AGPL-3.0-or-later** (see `LICENSE`).
+Pauta is licensed under the **GNU AGPL-3.0-or-later** (see `LICENSE`).
 Source code: https://github.com/gabriel-abrahao/sheet-music-playe
 
 It includes or downloads the following components. Each keeps its own license.
@@ -16,6 +16,13 @@ It includes or downloads the following components. Each keeps its own license.
 | pdf.js (`pdfjs-dist`, PDF pages for OCR) | Apache-2.0 | https://github.com/mozilla/pdf.js |
 | fflate (backup files) | MIT | https://github.com/101arrowz/fflate |
 | Workbox (offline support) | MIT | https://github.com/GoogleChrome/workbox |
+
+## MuseScore import
+
+| Component | License | Source |
+|---|---|---|
+| webmscore (MuseScore's libmscore compiled to WebAssembly; loaded only when a .mscz/.mscx file is imported) | GPL-3.0 (compatible with this project's AGPL-3.0-or-later) | https://github.com/LibreScore/webmscore |
+| MuseScore (code inside webmscore, incl. its bundled fonts) | GPL-3.0 (fonts: SIL OFL / GPL with font exception) | https://github.com/musescore/MuseScore |
 
 ## OCR (on-device, desktop app and OCR server)
 

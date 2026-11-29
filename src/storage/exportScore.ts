@@ -41,8 +41,56 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
   return 'downloaded';
 }
 
+/**
+ * Write the library title/subtitle into the MusicXML (movement-title, work-title and
+ * title/subtitle credits, which is where notation apps — and alphaTab — read them).
+ */
+export function withTitles(xml: string, title: string, subtitle?: string): string {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const root = doc.documentElement;
+  if (!root || doc.getElementsByTagName('parsererror').length) return xml;
+  const firstOf = (tag: string) => Array.from(root.children).find((c) => c.localName === tag) ?? null;
+  const insertBeforePartList = (el: Element) => root.insertBefore(el, firstOf('identification') ?? firstOf('defaults') ?? firstOf('credit') ?? firstOf('part-list'));
+
+  let work = firstOf('work');
+  if (!work) {
+    work = doc.createElement('work');
+    root.insertBefore(work, root.firstElementChild);
+  }
+  let wt = Array.from(work.children).find((c) => c.localName === 'work-title');
+  if (!wt) wt = work.appendChild(doc.createElement('work-title'));
+  wt.textContent = title;
+  let mt = firstOf('movement-title');
+  if (!mt) {
+    mt = doc.createElement('movement-title');
+    insertBeforePartList(mt);
+  }
+  mt.textContent = title;
+
+  const setCredit = (type: string, text: string | undefined) => {
+    const credits = Array.from(root.children).filter(
+      (c) => c.localName === 'credit' && Array.from(c.children).some((k) => k.localName === 'credit-type' && k.textContent === type),
+    );
+    if (!text) return credits.forEach((c) => c.remove());
+    let credit = credits[0];
+    if (!credit) {
+      credit = doc.createElement('credit');
+      credit.setAttribute('page', '1');
+      const ct = doc.createElement('credit-type');
+      ct.textContent = type;
+      credit.append(ct, doc.createElement('credit-words'));
+      root.insertBefore(credit, firstOf('part-list'));
+    }
+    const words = Array.from(credit.children).filter((k) => k.localName === 'credit-words');
+    words.forEach((w, i) => (i === 0 ? (w.textContent = text) : w.remove()));
+  };
+  setCredit('title', title);
+  setCredit('subtitle', subtitle);
+  return new XMLSerializer().serializeToString(doc);
+}
+
 export function exportMusicXml(rec: ScoreRecord) {
-  const file = new File([musicXmlText(rec)], `${safeName(rec.title)}.musicxml`, {
+  const file = new File([withTitles(musicXmlText(rec), rec.title, rec.subtitle)], `${safeName(rec.title)}.musicxml`, {
     type: 'application/vnd.recordare.musicxml+xml',
   });
   return shareOrDownload(file);

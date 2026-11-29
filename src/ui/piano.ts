@@ -8,9 +8,11 @@
  * - During playback the score view lights keys per track (colors = track order).
  */
 import { h } from './dom';
+import { sheetHandle } from './sheet';
+import { voiceColor as trackColor } from './voiceColors';
 
-export const TRACK_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c', '#5c940d'];
-export const trackColor = (i: number) => TRACK_COLORS[i % TRACK_COLORS.length];
+/** Track colours live in voiceColors.ts; re-exported here for existing imports. */
+export { trackColor };
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const WHITE_OFFSETS = [0, 2, 4, 5, 7, 9, 11];
@@ -330,6 +332,20 @@ class Piano {
     this.keyEls.get(midi)?.classList.add('pressed');
     (window as unknown as { __pianoEvents?: unknown[] }).__pianoEvents?.push({ type: 'on', midi, name: noteName(midi) });
   }
+  /** Play notes briefly (e.g. "give me my note") and flash their keys. */
+  preview(midis: number[], ms = 1600) {
+    (window as unknown as { __pianoEvents?: unknown[] }).__pianoEvents?.push({ type: 'preview', midis, names: midis.map(noteName) });
+    for (const m of midis) {
+      startTone(m);
+      this.keyEls.get(m)?.classList.add('pressed');
+    }
+    setTimeout(() => {
+      for (const m of midis) {
+        stopTone(m);
+        if (![...this.pointerKeys.values()].includes(m) && !this.computerKeys.has(m)) this.keyEls.get(m)?.classList.remove('pressed');
+      }
+    }, ms);
+  }
   private release(midi: number) {
     stopTone(midi);
     if (![...this.pointerKeys.values()].includes(midi) && !this.computerKeys.has(midi)) this.keyEls.get(midi)?.classList.remove('pressed');
@@ -504,7 +520,7 @@ class Piano {
     const sheet = h(
       'div',
       { class: 'sheet piano-sheet', role: 'dialog', 'aria-label': 'Keyboard settings' },
-      h('div', { class: 'sheet-handle' }),
+      sheetHandle({ id: 'pianoSettings', onClose: close }),
       h('div', { class: 'sheet-title' }, 'Keyboard'),
       row('Size', count, countVal),
       row('Starts at', letter, octave),

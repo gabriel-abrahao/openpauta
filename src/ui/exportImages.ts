@@ -10,9 +10,11 @@ import type { ScorePrefs } from '../library/db';
 import { transposeFifths } from '../player/keys';
 import { download } from '../storage/backup';
 import { h, toast } from './dom';
+import { sheetHandle } from './sheet';
 
 export interface ExportContext {
   title: string;
+  subtitle?: string;
   data: Uint8Array;
   prefs: ScorePrefs;
   /** Display names (renames applied), by track index. */
@@ -88,6 +90,8 @@ export async function renderTrackImages(ctx: ExportContext, o: RenderOptions): P
   try {
     o.onProgress?.('Laying out the score…');
     const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(ctx.data, api.settings);
+    score.title = ctx.title;
+    if (ctx.subtitle) score.subTitle = ctx.subtitle;
     // Track names (renames) and transposition, as in the score view.
     score.tracks.forEach((t, i) => {
       // Line breaks from the file are for its own (portrait) page; reflow to the image width instead.
@@ -222,7 +226,7 @@ export function openExportSheet(ctx: ExportContext, shownTracks: number[]): void
   const sheet = h(
     'div',
     { class: 'sheet export-sheet', role: 'dialog', 'aria-label': 'Export images' },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'exportImages', onClose: close }),
     h('div', { class: 'sheet-title' }, 'Export images'),
     h('div', { class: 'ocr-status faint' }, `PNG pages for reading on a phone held sideways${transpose ? ` · transposed ${transpose > 0 ? '+' : '−'}${Math.abs(transpose)}` : ''}.`),
     h('div', { class: 'sheet-label', style: 'margin-top:8px' }, 'Tracks'),
@@ -298,7 +302,7 @@ function showResult(el: HTMLElement, files: File[], stem: string) {
         if (files.length === 1) return download(files[0], files[0].name);
         const zip: Record<string, Uint8Array> = {};
         for (const f of files) zip[f.name] = new Uint8Array(await f.arrayBuffer());
-        zip['README.txt'] = strToU8('Exported with Sheet Music Player. Rendered with alphaTab (alphatab.net).\n');
+        zip['README.txt'] = strToU8('Exported with Pauta. Rendered with alphaTab (alphatab.net).\n');
         download(new Blob([zipSync(zip, { level: 0 }) as BlobPart], { type: 'application/zip' }), `${stem}.zip`);
       },
     },

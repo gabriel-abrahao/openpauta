@@ -13,20 +13,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // registered manually in src/pwa.ts
-      includeAssets: ['icons/*.png', 'samples/*'],
+      includeAssets: ['icons/*.png', 'icons/*.svg', 'samples/*'],
       manifest: {
-        name: 'Sheet Music Player',
-        short_name: 'Sheets',
-        description: 'Play MusicXML sheet music in the browser',
+        name: 'Pauta',
+        short_name: 'Pauta',
+        description: 'Free sheet music and choir practice. No accounts, no subscriptions.',
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#f6f3ea',
-        theme_color: '#1f2a44',
+        background_color: '#F4EFE4',
+        theme_color: '#F4EFE4',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         // Android: the installed app appears in the share sheet for scores, PDFs and images.
         share_target: {
@@ -49,9 +49,13 @@ export default defineConfig({
                   'text/xml',
                   'application/zip',
                   'application/octet-stream',
+                  'application/x-musescore',
+                  'application/x-musescore+xml',
                   '.musicxml',
                   '.xml',
                   '.mxl',
+                  '.mscz',
+                  '.mscx',
                   '.smplib',
                   '.pdf',
                   '.png',
@@ -70,10 +74,10 @@ export default defineConfig({
       filename: 'sw.ts',
       injectManifest: {
         // App shell, music font and SoundFont are cached so the app works offline.
-        globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,musicxml}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,woff2,sf2,musicxml}', 'icons/*.svg'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // On-device OCR assets (~200 MB) are only fetched when OCR is first used (runtime-cached in sw.ts).
-        globIgnores: ['omr/**'],
+        globIgnores: ['omr/**', 'mscz/**'],
       },
     }),
   ],

@@ -1,7 +1,7 @@
-Sheet Music Player - desktop app (Windows)
-==========================================
+Pauta - desktop app (Windows)
+=============================
 
-Start:   double-click SheetMusicPlayer.exe
+Start:   double-click Pauta.exe
          The player opens in an app window (Edge/Chrome). A small console window
          shows that it is running - close it to quit.
 
@@ -20,8 +20,8 @@ Windows SmartScreen may warn the first time because the app is not code-signed:
 click "More info" -> "Run anyway".
 
 Options (run from a terminal):
-  SheetMusicPlayer.exe --port 9000        use another port
-  SheetMusicPlayer.exe --no-browser       don't open a window
-  SheetMusicPlayer.exe --host 0.0.0.0     also accept connections from your network
+  Pauta.exe --port 9000        use another port
+  Pauta.exe --no-browser       don't open a window
+  Pauta.exe --host 0.0.0.0     also accept connections from your network
 
 The OCR engine homr is licensed under AGPL-3.0: https://github.com/liebharc/homr

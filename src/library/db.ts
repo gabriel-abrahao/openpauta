@@ -3,7 +3,12 @@ import Dexie, { type Table } from 'dexie';
 export type ScoreStatus = 'ok' | 'needs-review';
 
 export interface ScorePrefs {
-  layout?: 'page' | 'horizontal';
+  /** 'lyrics' = the lyrics-only view (see src/ui/lyricsView.ts). */
+  layout?: 'page' | 'horizontal' | 'lyrics';
+  /** Lyrics view: shown track (when My Voice is off or has no lyrics) and verse index. */
+  lyricsTrack?: number;
+  layoutBeforeLyrics?: 'page' | 'horizontal';
+  lyricsVerse?: number;
   zoom?: number;
   /** 'all' or index of the single displayed track. */
   trackView?: 'all' | number;
@@ -18,11 +23,30 @@ export interface ScorePrefs {
   countIn?: boolean;
   /** User-chosen track names by track index (the MusicXML itself is not changed). */
   trackNames?: Record<string, string>;
+  /** Optional "My Voice" mode (choir practice); undefined = off. */
+  myVoice?: number;
+  myVoiceOpts?: MyVoiceOpts;
+}
+
+export interface MyVoiceOpts {
+  /** Volume factors (0–1.5) for my voice, the other voices and the accompaniment. */
+  balance?: { me: number; others: number; accomp: number };
+  /** Track indices treated as accompaniment (undefined = guessed from track names). */
+  accompaniment?: number[];
+  display?: 'all' | 'mine' | 'highlight';
+  pianoFollows?: boolean;
+  largeLyrics?: boolean;
+  /** Loop bars (1-based, inclusive) and optional speed ramp 70% → 100%. */
+  loop?: { from: number; to: number; on: boolean; ramp: boolean };
+  /** View/mixer state from before My Voice was turned on, restored when it is turned off. */
+  saved?: { trackView?: 'all' | number; pianoTracks?: number[]; muted?: number[]; solo?: number[] };
 }
 
 export interface ScoreRecord {
   id: string;
   title: string;
+  /** Optional subtitle set by the user (shown under the title). */
+  subtitle?: string;
   composer?: string;
   tracks: string[];
   /** Original file as added by the user (MusicXML, .mxl, later PDF/PNG). */
@@ -31,6 +55,8 @@ export interface ScoreRecord {
   sourceType: string;
   /** Bytes alphaTab loads (MusicXML or compressed MusicXML). For OMR imports this is generated MusicXML. */
   data: ArrayBuffer;
+  /** `data` before the first edit (e.g. splitting a track into voices), for "Undo". */
+  originalData?: ArrayBuffer;
   /** SHA-256 of the original file, used to skip duplicates. */
   hash: string;
   status: ScoreStatus;

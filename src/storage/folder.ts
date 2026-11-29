@@ -101,7 +101,10 @@ export function syncFolder(): Promise<SyncResult> {
       const src = await readFile(dir, e.sourceFile);
       const data = e.dataFile ? await readFile(dir, e.dataFile) : src;
       if (!src || !data) continue;
-      await db.scores.add(fromEntry(e, src, await data.arrayBuffer())).then(() => restored++, () => {});
+      const orig = e.originalFile ? await readFile(dir, e.originalFile) : null;
+      await db.scores
+        .add(fromEntry(e, src, await data.arrayBuffer(), orig ? await orig.arrayBuffer() : undefined))
+        .then(() => restored++, () => {});
     }
     for (const r of await db.scores.toArray()) {
       const f = filesFor(r);
@@ -110,6 +113,7 @@ export function syncFolder(): Promise<SyncResult> {
         written++;
       }
       if (f.dataFile && !(await readFile(dir, f.dataFile))) await writeFile(dir, f.dataFile, r.data);
+      if (f.originalFile && r.originalData && !(await readFile(dir, f.originalFile))) await writeFile(dir, f.originalFile, r.originalData);
     }
     await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
     return { restored, written };
@@ -130,6 +134,22 @@ export async function removeFromFolder(r: ScoreRecord): Promise<void> {
   const f = filesFor(r);
   await removeFile(dir, f.sourceFile);
   if (f.dataFile) await removeFile(dir, f.dataFile);
+  if (f.originalFile) await removeFile(dir, f.originalFile);
+  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
+}
+
+/**
+ * After a score was edited (or an edit undone): rewrite its data files in the folder, since the
+ * regular sync only writes files that are missing. `before` is the record before the change.
+ */
+export async function rewriteScoreFiles(before: ScoreRecord, after: ScoreRecord): Promise<void> {
+  const dir = await grantedFolder();
+  if (!dir) return;
+  const old = filesFor(before);
+  const now = filesFor(after);
+  for (const p of [old.dataFile, old.originalFile]) if (p && p !== now.dataFile && p !== now.originalFile) await removeFile(dir, p);
+  if (now.dataFile) await writeFile(dir, now.dataFile, after.data);
+  if (now.originalFile && after.originalData) await writeFile(dir, now.originalFile, after.originalData);
   await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
 }
 

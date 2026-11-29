@@ -17,6 +17,7 @@ import {
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
 import { runSpeedTest } from './speedTest';
 import { pianoButton } from './piano';
+import { voiceColor } from './voiceColors';
 import { openScoreMenu } from './scoreMenu';
 import { discardInterruptedJob, getInterruptedJob } from '../omr/background';
 import { askCombine } from './combineSheet';
@@ -33,6 +34,7 @@ import {
   syncFolder,
 } from '../storage/folder';
 import { canInstall, isInstalled, onInstallChange, promptInstall, requestPersistentStorage, storageInfo } from '../storage/persistence';
+import { sheetHandle } from './sheet';
 
 const SAMPLE_URL = new URL('samples/ode-to-joy.musicxml', document.baseURI).href;
 
@@ -97,7 +99,9 @@ export function renderLibrary(root: HTMLElement): () => void {
     if (scores.length) {
       const needsOcr = scores.some((f) => isImage(f) || isPdf(f) || isPagesBundle(f));
       if (!needsOcr) toast('Adding…'); // OCR shows its own progress panel
-      const res = await addFiles(scores);
+      // MuseScore files report their own steps (first import downloads the reader).
+      const hasMscz = scores.some((f) => /\.msc[zx]$/i.test(f.name));
+      const res = await addFiles(scores, hasMscz ? (t) => toast(t, 120000) : undefined);
       toast(summarize(res), 5000);
       for (const r of res) if (r.ok) added.push(r.record.id);
     }
@@ -134,6 +138,24 @@ export function renderLibrary(root: HTMLElement): () => void {
     }
   }
 
+  /** One outlined chip per track, with its voice colour; "· me" on the voice chosen in My Voice. */
+  function trackChips(s: ScoreRecord): HTMLElement {
+    const names = s.tracks.map((t, i) => s.prefs?.trackNames?.[i]?.trim() || t);
+    const me = s.prefs?.myVoice;
+    return h(
+      'div',
+      { class: 'score-tracks', 'aria-label': `${names.length} track${names.length === 1 ? '' : 's'}: ${names.join(', ')}`, 'data-tracks': names.join(', ') },
+      ...names.map((n, i) =>
+        h(
+          'span',
+          { class: i === me ? 'track-chip me' : 'track-chip', style: `--voice:${voiceColor(i)}`, 'data-name': n },
+          h('span', { class: 'voice-dot', 'aria-hidden': 'true' }),
+          i === me ? `${n} · me` : n,
+        ),
+      ),
+    );
+  }
+
   function card(s: ScoreRecord): HTMLElement {
     const armed = armedDelete === s.id;
     const del = h(
@@ -168,12 +190,9 @@ export function renderLibrary(root: HTMLElement): () => void {
           'div',
           { class: 'score-main' },
           h('div', { class: 'score-title' }, s.title),
+          s.subtitle ? h('div', { class: 'score-subtitle' }, s.subtitle) : null,
           s.composer ? h('div', { class: 'score-composer' }, s.composer) : null,
-          h(
-            'div',
-            { class: 'score-meta' },
-            `${s.tracks.length} track${s.tracks.length === 1 ? '' : 's'}: ${s.tracks.join(', ')}`,
-          ),
+          trackChips(s),
           h(
             'div',
             { class: 'score-meta faint' },
@@ -342,7 +361,7 @@ export function renderLibrary(root: HTMLElement): () => void {
   const sheet = h(
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Settings', hidden: true },
-    h('div', { class: 'sheet-handle' }),
+    sheetHandle({ id: 'settings', onClose: () => openSettings(false) }),
     h('div', { class: 'sheet-title' }, 'OCR server (optional)'),
     h(
       'p',
@@ -497,10 +516,11 @@ export function renderLibrary(root: HTMLElement): () => void {
       'div',
       { class: 'about' },
       h('div', { class: 'sheet-title', style: 'margin-top:16px' }, 'About & licenses'),
+      h('p', { class: 'about-promise' }, 'Free sheet music and choir practice. No accounts, no subscriptions, no ads — your scores stay on your device.'),
       h(
         'p',
         { class: 'faint' },
-        'Sheet Music Player is free software under the GNU AGPL-3.0-or-later. ',
+        'Pauta is free software under the GNU AGPL-3.0-or-later. ',
         link(REPO, 'Source code'),
         ' · ',
         link(`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`, 'Third-party licenses'),
@@ -569,7 +589,12 @@ export function renderLibrary(root: HTMLElement): () => void {
     h(
       'header',
       { class: 'topbar' },
-      h('h1', {}, 'Library'),
+      h(
+        'h1',
+        { class: 'brand', 'aria-label': 'Pauta · Library' },
+        h('img', { class: 'brand-logo', src: `${import.meta.env.BASE_URL}icons/pauta-mark.svg`, alt: '', width: '32', height: '32' }),
+        h('span', { class: 'wordmark' }, 'pauta'),
+      ),
       pianoButton(),
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),

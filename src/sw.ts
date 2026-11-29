@@ -50,6 +50,11 @@ registerRoute(
   ({ url }) => url.pathname.includes('/omr/') && !url.pathname.includes('/omr/models/') && !url.pathname.endsWith('/manifest.json'),
   new CacheFirst({ cacheName: 'smp-omr-runtime', plugins: [new ExpirationPlugin({ maxEntries: 50 }), isolation] }),
 );
+// MuseScore file reader (webmscore, ~18 MB), loaded on the first .mscz/.mscx import, then offline.
+registerRoute(
+  ({ url }) => url.pathname.includes('/mscz/'),
+  new CacheFirst({ cacheName: 'smp-mscz', plugins: [new ExpirationPlugin({ maxEntries: 10 }), isolation] }),
+);
 // onnxruntime-web WASM (15 MB), only needed for OCR.
 registerRoute(
   ({ url }) => url.pathname.endsWith('.wasm'),
@@ -90,9 +95,21 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// "Sheet music ready" notification: bring the app back to the front.
+// OCR notifications: "Cancel" on the progress one asks the app to stop the job;
+// tapping any of them brings the app back to the front.
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
+  if (event.action === 'cancel-ocr') {
+    event.notification.close();
+    event.waitUntil(
+      (async () => {
+        const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const w of wins) w.postMessage({ type: 'cancel-ocr' });
+      })(),
+    );
+    return;
+  }
+  // The progress notification stays while the job runs (it is removed when the job ends).
+  if ((event.notification.data as { kind?: string } | null)?.kind !== 'ocr-progress') event.notification.close();
   const url = (event.notification.data as { url?: string } | null)?.url ?? self.registration.scope;
   event.waitUntil(
     (async () => {

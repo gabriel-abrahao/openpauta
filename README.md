@@ -1,6 +1,9 @@
-# Sheet Music Player
+# Pauta
 
-Browser-based sheet music player (installable PWA) for phone and desktop.
+*Free sheet music and choir practice. No accounts, no subscriptions.*
+
+Browser-based sheet music player and choir-practice companion (installable PWA) for phone and desktop.
+Formerly called "Sheet Music Player".
 
 **Live:** https://gabriel-abrahao.github.io/sheet-music-playe/
 
@@ -22,15 +25,15 @@ Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite
 
 ## Sharing from Android
 Install the app first (Chrome menu → **Install app** / **Add to Home screen**). It then appears in Android's
-share sheet as **Sheets**: share a screenshot, photo or PDF of sheet music and it is recognized right away
+share sheet as **Pauta**: share a screenshot, photo or PDF of sheet music and it is recognized right away
 (on-device OCR; the one-time engine download is confirmed first). Shared MusicXML/.mxl files are imported
 and opened directly, `.smplib` backups are restored. Works on Android/ChromeOS (Web Share Target); not on iOS.
 
 ## Desktop app (Windows, fully offline incl. OCR)
-One folder with the player, Python, homr and its models (~250 MB zip). Double-click `SheetMusicPlayer.exe`; it
+One folder with the player, Python, homr and its models (~250 MB zip). Double-click `Pauta.exe`; it
 opens the player in an app window and handles PDF/PNG/JPG import locally.
 
-- Download: Actions → "Desktop app (Windows)" → latest run → artifact `SheetMusicPlayer-windows`,
+- Download: Actions → "Desktop app (Windows)" → latest run → artifact `Pauta-windows`,
   or from Releases once a `v*` tag is pushed.
 - Build yourself: see `desktop/build.py` (needs `npm run build`, `pip install homr onnxruntime pyinstaller`, `homr --init`).
 
@@ -58,8 +61,14 @@ src/ui/          library view, score view (transport, settings sheet, mixer)
 
 See `PLAN.md` for the roadmap, including OCR/OMR of PDF/PNG.
 
+### Splitting voices (choir)
+Each singer can get a track of their own:
+- OCR: two bracketed vocal staves next to a piano are split automatically into "Voice 1", "Voice 2", … (rename them with 🎚).
+- Any score: 🎚 → ⑂ next to a track → split its staves into separate tracks, the two voices of a staff
+  (stems up / down), or two-note chords into top / bottom notes. "Undo split" in the same list restores the original.
+
 ## License
-Sheet Music Player is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
+Pauta is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
 study, modify and share it; if you distribute it, or run a modified version for others over a network,
 you must make your source code available under the same license.
 
@@ -75,3 +84,28 @@ orientation lock it is turned sideways), **⤡** docks it again. Keys are labell
 **« ‹ › »** shift by an octave / a key; **⚙** sets the number of white keys and the starting note.
 While a score plays, keys light up in each track's colour; choose the tracks with the **🎹** buttons in the
 track menu (🎚). Transposition is applied. On a computer, keys A W S E D F T G Y H U J K… play from the first C.
+
+## My Voice (choir practice) and lyrics view
+Optional and off by default (no prompt). In a score, the **🎤** button in the top bar opens the My Voice sheet:
+- choose your voice (any track; **None** turns the mode off and restores the view and mixer as before);
+- **Solo me** / **Hide me (karaoke)**, and a balance of *Me / Other voices / Accompaniment*
+  (which tracks count as accompaniment is guessed from their names — piano, organ, guitar… — and can be changed);
+- display: all staves, only mine, or mine with the others faded; the 🎹 keyboard follows your voice; larger lyrics;
+- rehearse: loop bars (with an optional speed ramp 70 % → 100 %), play your starting note or the starting chord;
+- share: images of your part, a practice WAV (your voice louder), or the score as `Title (Voice).musicxml`
+  — opening that file in the app selects the voice (a link `#/score/<id>?voice=Alto` does the same on one device).
+
+**Lyrics view** (⚙ → View → *Lyrics*, or *📝 Lyrics only* in the My Voice sheet): the lyrics of your voice (or a
+chosen track) as large text lines with bar numbers, verse selector, A−/A+ text size; the current syllable is
+highlighted during playback and tapping a word plays from there. Lyrics come from the MusicXML (`<lyric>`); scores
+without lyrics show "No lyrics in this score yet."
+
+## MuseScore files (.mscz / .mscx)
+MuseScore files can be added like MusicXML (file picker, drag & drop, Android share). They are converted
+to MusicXML in the browser by [webmscore](https://github.com/LibreScore/webmscore) (MuseScore's engine in
+WebAssembly). The converter (~18 MB, ~9 MB compressed) is downloaded only the first time a MuseScore file
+is imported, then works offline. The original file is kept ("⋮ → Export original file").
+Tested with MuseScore 3 (.mscx 3.02) and MuseScore 4.5/4.6 files from OpenScore Lieder (21 files, notes,
+rhythms and lyrics identical to OpenScore's own MusicXML exports). webmscore is based on MuseScore 3.6, so
+features that only exist in newer MuseScore versions may be dropped; if a file fails, export MusicXML from
+MuseScore instead. `tests/mscz.py` covers import, playback, export, offline use and corrupt files.

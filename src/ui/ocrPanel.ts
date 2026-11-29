@@ -1,5 +1,6 @@
 import type { OcrProgress } from '../omr/protocol';
 import { h } from './dom';
+import { sheetHandle } from './sheet';
 
 export const fmtMB = (b: number) => `${Math.max(1, Math.round(b / 1e6))} MB`;
 
@@ -32,7 +33,7 @@ export function askOcrConsent(info: ConsentInfo): Promise<boolean> {
     const sheet = h(
       'div',
       { class: 'sheet', role: 'dialog', 'aria-label': 'Read sheet music on this device' },
-      h('div', { class: 'sheet-handle' }),
+      sheetHandle({ id: 'ocrConsent', onClose: () => done(false) }),
       h('div', { class: 'sheet-title' }, 'Read sheet music on this device?'),
       h(
         'ul',
@@ -75,8 +76,30 @@ type StepState = 'todo' | 'active' | 'done' | 'skip';
  * Progress panel for OCR: shows the steps (download → start engine → recognize),
  * a progress bar (determinate when we know, animated otherwise), elapsed time and an estimate.
  */
+const PANEL_PREFS = 'smp.ocrPanel';
+type PanelPrefs = { collapsed?: boolean; top?: boolean };
+function loadPanelPrefs(): PanelPrefs {
+  try {
+    return JSON.parse(localStorage.getItem(PANEL_PREFS) ?? '{}') as PanelPrefs;
+  } catch {
+    return {};
+  }
+}
+function savePanelPrefs(p: PanelPrefs) {
+  try {
+    localStorage.setItem(PANEL_PREFS, JSON.stringify(p));
+  } catch {
+    /* ignore */
+  }
+}
+
 export class OcrPanel {
   private el: HTMLElement;
+  private mini: HTMLElement;
+  private prefs = loadPanelPrefs();
+  private collapseBtn: HTMLElement;
+  private moveBtn: HTMLElement;
+  private onResize = () => this.place();
   private bar: HTMLElement;
   private barWrap: HTMLElement;
   private detail: HTMLElement;
@@ -90,6 +113,8 @@ export class OcrPanel {
   private dl = { loaded: 0, total: 0, t0: 0, l0: 0 };
   private timer: number;
   private lastDetail = '';
+  /** Called with the one-line summary (same text as the collapsed panel) whenever it is refreshed. */
+  onSummary?: (text: string) => void;
 
   constructor(
     title: string,
@@ -105,15 +130,30 @@ export class OcrPanel {
     this.barWrap = h('div', { class: 'ocr-bar indeterminate' }, this.bar);
     this.detail = h('div', { class: 'ocr-detail' }, 'Preparing…');
     this.timeEl = h('div', { class: 'ocr-time faint' }, '');
+    // Collapsed: one line with the essentials. Tap it to expand again.
+    this.mini = h('div', { class: 'ocr-mini', role: 'button', tabindex: '0', 'aria-label': 'Show details' }, '');
+    this.mini.addEventListener('click', () => this.setCollapsed(false));
+    this.collapseBtn = h('button', { class: 'ocr-icon', onclick: () => this.setCollapsed(!this.prefs.collapsed) });
+    this.moveBtn = h('button', { class: 'ocr-icon', onclick: () => this.setTop(!this.prefs.top) });
+    const handle = h('div', { class: 'ocr-handle', 'aria-hidden': 'true' });
+    handle.addEventListener('click', () => this.setCollapsed(!this.prefs.collapsed));
     this.el = h(
       'div',
       { class: 'ocr-panel', role: 'status', 'aria-live': 'polite' },
+      handle,
       h(
         'div',
         { class: 'ocr-head' },
         h('div', { class: 'ocr-title' }, title),
-        opts.onCancel ? h('button', { class: 'link-btn', onclick: opts.onCancel }, 'Cancel') : null,
+        h(
+          'div',
+          { class: 'ocr-head-actions' },
+          this.moveBtn,
+          this.collapseBtn,
+          opts.onCancel ? h('button', { class: 'link-btn', onclick: opts.onCancel }, 'Cancel') : null,
+        ),
       ),
+      this.mini,
       h(
         'ol',
         { class: 'ocr-steps' },
@@ -130,6 +170,8 @@ export class OcrPanel {
     );
     this.secPerPage = opts.secPerPage;
     document.body.append(this.el);
+    this.applyPrefs();
+    window.addEventListener('resize', this.onResize);
     this.timer = window.setInterval(() => this.tick(), 500);
     if (opts.serverMode) {
       this.setStep('recognize', 'active');
@@ -141,6 +183,43 @@ export class OcrPanel {
   }
 
   private secPerPage: number;
+
+  private setCollapsed(v: boolean) {
+    this.prefs.collapsed = v;
+    savePanelPrefs(this.prefs);
+    this.applyPrefs();
+  }
+
+  private setTop(v: boolean) {
+    this.prefs.top = v;
+    savePanelPrefs(this.prefs);
+    this.applyPrefs();
+  }
+
+  private applyPrefs() {
+    const { collapsed = false, top = false } = this.prefs;
+    this.el.classList.toggle('collapsed', collapsed);
+    this.el.classList.toggle('at-top', top);
+    this.collapseBtn.textContent = collapsed ? '▴' : '▾';
+    if (top) this.collapseBtn.textContent = collapsed ? '▾' : '▴';
+    this.collapseBtn.setAttribute('aria-label', collapsed ? 'Show details' : 'Minimize');
+    this.collapseBtn.title = collapsed ? 'Show details' : 'Minimize';
+    this.moveBtn.textContent = top ? '⤓' : '⤒';
+    this.moveBtn.setAttribute('aria-label', top ? 'Move to bottom' : 'Move to top');
+    this.moveBtn.title = top ? 'Move to bottom' : 'Move to top';
+    this.place();
+  }
+
+  /** At the top, sit just below the app's top bar (whose height varies, e.g. in landscape). */
+  private place() {
+    if (!this.prefs.top) {
+      this.el.style.top = '';
+      return;
+    }
+    const bar = document.querySelector('.topbar');
+    const y = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    this.el.style.top = `${Math.round(y + 8)}px`;
+  }
 
   private setStep(key: StepKey, state: StepState) {
     const li = this.steps.get(key);
@@ -213,10 +292,15 @@ export class OcrPanel {
     }
     const left = isFinite(eta) ? ` · ${fmtDuration(eta)} left` : this.stage === 'page' ? ' · taking longer than usual, still working…' : '';
     this.timeEl.textContent = `Running ${clock(elapsed)}${left}`;
+    const pct = this.bar.style.width && !this.barWrap.classList.contains('indeterminate') ? ` · ${this.bar.style.width}` : '';
+    const short = (this.detail.textContent ?? '').split(' · ')[0];
+    this.mini.textContent = `${short}${pct}${isFinite(eta) ? ` · ${fmtDuration(eta)} left` : ''}`;
+    this.onSummary?.(this.mini.textContent);
   }
 
   close() {
     clearInterval(this.timer);
+    window.removeEventListener('resize', this.onResize);
     this.el.remove();
   }
 }
