@@ -169,3 +169,53 @@ Still open (not cheap):
   and leave the following notes empty; the DP already leaves them empty).
 - These are clean engraved renderings; on phone photos the text detector will miss more and homr's
   note positions get worse. Expect noticeably lower numbers there; the result stays "needs review".
+
+## Private sample (not in the repo)
+
+A 2-page SATB arrangement (PDF rendered at 200 dpi; 4 staves; some voices enter later or sing only
+isolated words; all four voices have text in the last systems). Expected syllables were made by hand and
+are kept outside the repo; `evaluate.py NAME=IMAGE:EXPECTED.json` scores against such a file and skips
+the entry when it is missing. The JSON has no note positions, so "on right note" is not measured.
+
+| sample | voice | expected syll. | syll. recall | precision | words |
+|---|---|---:|---:|---:|---:|
+| SATB p.1 | S | 80 | 86% | 88% | 86% |
+| SATB p.1 | A | 40 | 100% | 100% | 100% |
+| SATB p.1 | T | 36 | 89% | 97% | 87% |
+| SATB p.1 | B | 32 | 100% | 100% | 100% |
+| SATB p.2 | S | 55 | 93% | 98% | 88% |
+| SATB p.2 | A | 40 | 100% | 100% | 100% |
+| SATB p.2 | T | 53 | 92% | 98% | 88% |
+| SATB p.2 | B | 33 | 91% | 97% | 89% |
+| **all** | 8 voices | 369 | 93% | 96% | 91% |
+
+Voices that enter later get their lyrics on the right staff. Most soprano losses on p.1 come from one
+system where the syllables come out in a scrambled order: homr's note positions there are out of order,
+and syllables follow the notes they are attached to. That needs better note positions from homr, not a
+lyrics change.
+
+## Checkpoint 3: integration and timing
+
+`lyrics.py` now runs in both OCR paths (server/desktop: `omr-server/server.py` child process;
+on-device: `src/omr/py/driver.py` in Pyodide, sharing RapidOCR with title detection). It is on by
+default (Library ⚙ → "Read lyrics"; server: `--no-lyrics`, or header `X-Lyrics: 0` per request).
+Scores stay "needs review" and get the import note "Lyrics were read by OCR: check …".
+
+Cheap skip: before any OCR, `has_text_rows()` looks for a row of x-height letters that follow each other
+closely below some staff (2–10 ms per page). It says "text" for all 5 lyrics fixtures, Lindenbaum and both
+Dichterliebe scan pages, and "no text" for Maple Leaf Rag, the Bach chorale without lyrics, chula,
+little-tune, piano-intro and two-pages: those pages cost nothing extra.
+
+Overhead per page with lyrics:
+
+| path | page | without | with lyrics | overhead |
+|---|---|---:|---:|---:|
+| server (CPython, 2-core Xeon) | jeanie | 10.5 s | 15.4 s | +4.9 s |
+| server | Maple Leaf Rag (no text) | 18.3 s | 17.3 s | ~0 (skipped) |
+| on-device (Pyodide, headless Chrome, same machine, engine warm) | jeanie | 32 s | 41 s | +9 s |
+| evaluate.py lyrics step, CPython | 5 fixtures | | | 3.5–7.5 s |
+
+Real scan sanity check (no ground truth): the public-domain Dichterliebe 2-page scan
+(`tests/fixtures/multi/`) gives the voice part's text with correct hyphenation (e.g. "Im Wun-der-schönen
+Mo-nat Mai, als al-le Knos-pen spran-gen, ..."); a copyright footer that first landed on the piano part is
+now filtered (footer/URL words).

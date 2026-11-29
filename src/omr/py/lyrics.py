@@ -103,6 +103,13 @@ def install() -> None:
 def _get_reader():
     global _reader
     if _reader is None:
+        try:  # share the instance homr's title detection may have loaded already
+            import homr.title_detection as td
+
+            _reader = td._reader
+        except Exception:
+            pass
+    if _reader is None:
         from rapidocr import RapidOCR
 
         _reader = RapidOCR(params=RAPIDOCR_PARAMS) if RAPIDOCR_PARAMS else RapidOCR()
@@ -140,6 +147,7 @@ def _is_expression_line(words: list[str]) -> bool:
     return strong >= 1 and known >= 0.6 * len(ws)
 
 
+_FOOTER = re.compile(r"copyright|©|\(c\)|www\.|https?:|\.com\b|\.net\b|\.org\b|all rights|public domain|free-scores|imslp|cpdl", re.I)
 _NOISE = re.compile(r"^[\W\d_]+$")  # only digits/punctuation: bar numbers, noteheads read as 0, page numbers
 
 
@@ -256,7 +264,7 @@ def _lines_for_staff(staff: StaffBox, next_top: float, texts, skew: float = 0.0)
         # keep only the characters inside the staff's width (instrument names / bar numbers stick out left)
         chars = [c for c in chars if c[1] >= staff.x0 - 0.5 * staff.unit]
         words = txt.split()
-        if _is_chord_line(words) or _is_expression_line(words):
+        if _is_chord_line(words) or _is_expression_line(words) or _FOOTER.search(txt):
             continue
         cands.append((y, h, chars))
     # group fragments into lines by y
@@ -559,6 +567,40 @@ def add_lyrics(root: ET.Element, image, systems: list[list[StaffBox]]) -> int:
 # ---------------------------------------------------------------- entry point
 
 
+def has_text_rows(image, systems: list[list[StaffBox]]) -> bool:
+    """Cheap pre-check (no OCR, a few ms): is there a row of letters below any staff? Letter-sized
+    blobs on a common baseline that follow each other closely (as letters in words do; noteheads below
+    a staff don't). Pages without one (instrumental music) skip the text detector entirely."""
+    import cv2
+
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    staves = [st for sys_ in systems for st in sys_]
+    for st in staves:
+        u = st.unit
+        below = [s.y0 for s in staves if s.y0 > st.y1 + u and s.x0 < st.x1 and s.x1 > st.x0]
+        y0 = int(max(0, st.y1 + 0.3 * u))
+        y1 = int(min(gray.shape[0], min(below + [st.y1 + 10 * u]) - 0.3 * u))
+        x0, x1 = int(max(0, st.x0)), int(min(gray.shape[1], st.x1))
+        if y1 - y0 < u or x1 - x0 < 10 * u:
+            continue
+        ink = (gray[y0:y1, x0:x1] < 128).astype(np.uint8)
+        _n, _lab, stats, _c = cv2.connectedComponentsWithStats(ink, connectivity=8)
+        rows: dict[int, list[tuple[int, int, int]]] = {}
+        for x, y, w, h, area in stats[1:]:
+            if 0.5 * u <= h <= 3 * u and 0.2 * u <= w <= 3 * u and area >= 0.15 * w * h:
+                rows.setdefault(int((y + h) / (0.5 * u)), []).append((int(x), int(w), int(h)))
+        for k, row in rows.items():
+            cs = sorted(row + rows.get(k + 1, []))  # the baseline may straddle two bins
+            pairs = sum(
+                1 for (xa, wa, ha), (xb, _wb, hb) in zip(cs, cs[1:])
+                # neighbouring letters of x-height (noteheads with ledger lines/chords are taller or spaced)
+                if -2 <= xb - (xa + wa) <= 0.5 * u and max(ha, hb) <= 1.6 * u and abs(ha - hb) <= 0.2 * max(ha, hb)
+            )
+            if pairs >= 5 and cs[-1][0] - cs[0][0] >= 0.25 * (x1 - x0):
+                return True
+    return False
+
+
 def process(xml_path: str, image_path: str) -> str:
     """Adds lyrics to the MusicXML file homr wrote for image_path (in place). Returns xml_path."""
     if not ENABLED:
@@ -576,6 +618,9 @@ def process(xml_path: str, image_path: str) -> str:
         tree = ET.parse(xml_path, parser=parser)
         image = cv2.imread(str(image_path))
         if image is None:
+            return xml_path
+        if not has_text_rows(image, systems):
+            _log(f"no text under the staves, skipped in {time.time() - t0:.2f} s")
             return xml_path
         n = add_lyrics(tree.getroot(), image, systems)
         if n:

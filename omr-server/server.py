@@ -13,6 +13,7 @@ Endpoints
   GET  /health          -> {"ok": true}
   POST /omr             body = file bytes, header X-Filename: name.pdf|png|jpg|<title>.pages.zip
                         (.pages.zip = several pages in order, made by the app)
+                        optional header X-Lyrics: 0 = don't read lyrics under the staves
                         -> {"musicxml": "...", "pages": n, "title": "...", "warnings": [...]}
 
 Uses only the standard library + homr's own dependencies (pypdfium2, Pillow).
@@ -80,11 +81,18 @@ def bundle_to_images(data: bytes, out_dir: Path) -> list[Path]:
 
 
 TITLE_DETECTION = True  # set by --no-title-detection
+LYRICS = True  # set by --no-lyrics
 
 
-def run_homr(image: Path, title: bool = False) -> Path:
-    """Run homr on one page. With `title`, homr also reads the title above the first staff (RapidOCR)."""
-    args = [*SELF_CMD, "--homr", *([] if title and TITLE_DETECTION else ["--no-title"]), str(image)]
+def run_homr(image: Path, title: bool = False, lyrics: bool = True) -> Path:
+    """Run homr on one page. With `title`, homr also reads the title above the first staff (RapidOCR);
+    with `lyrics`, the text under the staves is added as lyrics (src/omr/py/lyrics.py)."""
+    args = [
+        *SELF_CMD, "--homr",
+        *([] if title and TITLE_DETECTION else ["--no-title"]),
+        *([] if lyrics and LYRICS else ["--no-lyrics"]),
+        str(image),
+    ]
     subprocess.run(args, check=True, capture_output=True, timeout=900, creationflags=NO_WINDOW)
     out = image.with_suffix(".musicxml")
     if not out.exists():
@@ -136,7 +144,7 @@ def check_measures(tree: ET.ElementTree) -> list[str]:
     return [f"{len(bad)} measure(s) with too many beats: " + ", ".join(bad[:12]) + (" …" if len(bad) > 12 else "")] if bad else []
 
 
-def recognize(data: bytes, filename: str) -> dict:
+def recognize(data: bytes, filename: str, lyrics: bool = True) -> dict:
     ext = Path(filename).suffix.lower()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -157,7 +165,7 @@ def recognize(data: bytes, filename: str) -> dict:
         outputs, skipped = [], []
         for i, p in enumerate(images, start=1):
             try:
-                outputs.append(run_homr(p, title=i == 1))  # the title is on the first page
+                outputs.append(run_homr(p, title=i == 1, lyrics=lyrics))  # the title is on the first page
             except Exception:
                 skipped.append(i)  # blank pages, covers, text-only pages
         if not outputs:
@@ -188,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Filename")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Filename, X-Lyrics")
         # Lets an https page (e.g. GitHub Pages) call this server on localhost / the LAN in Chrome.
         self.send_header("Access-Control-Allow-Private-Network", "true")
 
@@ -230,7 +238,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(413, {"error": "file missing or too large"})
         name = self.headers.get("X-Filename", "upload.png")
         try:
-            result = recognize(self.rfile.read(length), name)
+            lyrics = self.headers.get("X-Lyrics", "1").strip() not in ("0", "false", "off")
+            result = recognize(self.rfile.read(length), name, lyrics=lyrics)
             self._send(200, result)
         except Exception as e:  # report to the app instead of dropping the connection
             self._send(500, {"error": f"{type(e).__name__}: {e}"})
@@ -269,13 +278,34 @@ def _install_staff_systems() -> None:
     staff_systems.install()
 
 
+def _install_lyrics():
+    """Lyrics under the staves (src/omr/py/lyrics.py, shared with the in-browser OCR). None if unavailable."""
+    try:
+        import lyrics  # bundled in the desktop app; from source, _install_staff_systems() set the path
+
+        lyrics.install()
+        return lyrics
+    except Exception as e:
+        print(f"lyrics unavailable: {e}", file=sys.stderr)
+        return None
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "--homr":  # child process mode, see SELF_CMD
-        sys.argv = ["homr", *sys.argv[2:]]
+        args = sys.argv[2:]
+        with_lyrics = "--no-lyrics" not in args
+        args = [a for a in args if a != "--no-lyrics"]
+        sys.argv = ["homr", *args]
         _install_staff_systems()
+        lyr = _install_lyrics() if with_lyrics else None
         from homr.main import main as homr_main
 
         homr_main()
+        if lyr is not None:
+            for img in (a for a in args if not a.startswith("-")):
+                xml = Path(img).with_suffix(".musicxml")
+                if xml.exists():
+                    lyr.process(str(xml), img)  # best effort: never fails the page
         return
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -284,9 +314,11 @@ def main() -> None:
     ap.add_argument("--static", help="folder with the built web app to serve at / (default: bundled app if packaged)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the app window on start")
     ap.add_argument("--no-title-detection", action="store_true", help="don't read song titles (slightly faster)")
+    ap.add_argument("--no-lyrics", action="store_true", help="don't read lyrics under the staves (saves a few s per page)")
     a = ap.parse_args()
-    global TITLE_DETECTION
+    global TITLE_DETECTION, LYRICS
     TITLE_DETECTION = not a.no_title_detection
+    LYRICS = not a.no_lyrics
 
     static = Path(a.static) if a.static else (BUNDLE_DIR / "web" if (BUNDLE_DIR / "web").is_dir() else None)
     Handler.static_dir = static.resolve() if static else None

@@ -7,6 +7,8 @@ Usage:
   OUTDIR keeps homr's raw output + staff geometry per page (NAME.homr.musicxml, NAME.geom.json): later runs
   with the same OUTDIR only redo the lyrics step (fast iteration). Delete them (or use --fresh) to rerun homr.
   --markdown prints a per-voice table for tools/lyrics/RESULTS.md.
+  GT may also be an expected-syllables JSON (see score_expected), e.g. for private samples kept outside
+  the repo; such entries are skipped when the file is missing.
 
 Metrics per page (all verses):
   text recall / precision : syllables found in reading order (difflib matching of normalized syllables)
@@ -157,6 +159,46 @@ def score(gt_path, ocr_path):
     }
 
 
+def score_expected(exp_path, ocr_path):
+    """Scores against a hand-made expected-syllables JSON instead of a MusicXML ground truth (for samples
+    that can't be shipped, e.g. tools/lyrics/RESULTS.md "private" rows):
+        {"voices": [{"voice": "S", "syllables": ["Ode", "to", "Joy-", "ful", ...]}, ...]}   (verse 1, "x-" = hyphen follows)
+    Each expected voice is paired with the unused OCR part whose verse-1 syllables match best. No note
+    positions in the JSON, so "on right note" is not measured."""
+    exp = json.loads(Path(exp_path).read_text())
+    _, oc_info = part_notes(ocr_path, True)
+    ocr_parts = [(name, syl.get(1, []) + syl.get("1", [])) for name, syl in oc_info]
+    used: set[int] = set()
+    voices = []
+    tp = n_gt = 0
+    w_ok = w_gt = 0
+    for v in exp["voices"]:
+        gsyl = [(norm(t), "begin" if t.endswith("-") else "single") for t in v["syllables"] if norm(t)]
+        g = [t for t, _ in gsyl]
+        best, bm = None, -1
+        for i, (_, osyl) in enumerate(ocr_parts):
+            if i not in used:
+                m = _matches(g, [t for t, _ in osyl])
+                if m > bm:
+                    best, bm = i, m
+        osyl = ocr_parts[best][1] if best is not None and bm > 0 else []
+        if best is not None and bm > 0:
+            used.add(best)
+        wa, wb = words_of(gsyl), words_of(osyl)
+        vr = {"voice": v["voice"], "gt": len(g), "found": max(bm, 0), "ocr": len(osyl), "aligned": 0, "checked": 0,
+              "words_gt": len(wa), "words_found": _matches(wa, wb), "verses_gt": 1, "verses_ocr": int(bool(osyl))}
+        voices.append(vr)
+        tp += vr["found"]
+        n_gt += vr["gt"]
+        w_ok += vr["words_found"]
+        w_gt += vr["words_gt"]
+    n_oc = sum(len(o) for _, o in ocr_parts) + sum(
+        sum(len(x) for k, x in syl.items() if k not in (1, "1")) for _, syl in oc_info)
+    return {"recall": tp / max(1, n_gt), "precision": tp / max(1, n_oc), "align": float("nan"),
+            "gt_syllables": n_gt, "ocr_syllables": n_oc, "aligned_checked": 0,
+            "words": w_ok / max(1, w_gt), "voices": voices}
+
+
 def main():
     flags = {a for a in sys.argv[1:] if a.startswith("--")}
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -191,7 +233,15 @@ def main():
             lyrics._geometry[str(local)] = [[lyrics.StaffBox(**d) for d in sys_] for sys_ in json.loads(geom.read_text())]
         t1 = time.time()
         lyrics.process(xml, str(local))
-        r = score(gt, xml) if gt else {}
+        if not gt:
+            r = {}
+        elif gt.endswith(".json"):
+            if not Path(gt).exists():  # private samples are not in the repo
+                print(name, "skipped: expected file missing", flush=True)
+                continue
+            r = score_expected(gt, xml)
+        else:
+            r = score(gt, xml)
         r.update({"homr_s": homr_s, "lyrics_s": round(time.time() - t1, 1)})
         results[name] = r
         print(name, json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k != "voices"}), flush=True)
@@ -216,7 +266,8 @@ def markdown(results):
     rows.append("| fixture | syll. recall | precision | on right note | words | homr s | lyrics s |")
     rows.append("|---|---:|---:|---:|---:|---:|---:|")
     for name, r in results.items():
-        rows.append(f"| {name} | {100 * r['recall']:.0f}% | {100 * r['precision']:.0f}% | {100 * r['align']:.0f}% | "
+        al = "–" if r["align"] != r["align"] else f"{100 * r['align']:.0f}%"
+        rows.append(f"| {name} | {100 * r['recall']:.0f}% | {100 * r['precision']:.0f}% | {al} | "
                     f"{100 * r['words']:.0f}% | {r['homr_s'] if r['homr_s'] is not None else '(cached)'} | {r['lyrics_s']} |")
     return "\n".join(rows)
 

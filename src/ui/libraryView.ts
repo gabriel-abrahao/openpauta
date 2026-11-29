@@ -295,6 +295,12 @@ export function renderLibrary(root: HTMLElement): () => void {
   });
   urlInput.value = getSettings().omrServerUrl ?? '';
   const testResult = h('div', { class: 'hint faint', style: 'text-align:left' }, '');
+  const lyricsToggle = h('input', { type: 'checkbox', class: 'switch', style: 'flex:none', 'aria-label': 'Read lyrics' });
+  lyricsToggle.checked = getSettings().ocrLyrics !== false;
+  lyricsToggle.addEventListener('change', () => {
+    saveSettings({ ...getSettings(), ocrLyrics: lyricsToggle.checked });
+    toast(lyricsToggle.checked ? 'OCR will read lyrics' : 'OCR will skip lyrics');
+  });
   const localStatus = h('div', { class: 'ocr-status' }, '');
   const localActions = h('div', { class: 'sheet-ctrl', style: 'justify-content:flex-end;margin-top:6px' });
 
@@ -362,6 +368,18 @@ export function renderLibrary(root: HTMLElement): () => void {
     'div',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Settings', hidden: true },
     sheetHandle({ id: 'settings', onClose: () => openSettings(false) }),
+    h('div', { class: 'sheet-title' }, 'Reading sheet music (OCR)'),
+    h(
+      'label',
+      { class: 'sheet-ctrl', style: 'justify-content:space-between;margin-bottom:14px' },
+      h(
+        'span',
+        {},
+        'Read lyrics',
+        h('span', { class: 'faint', style: 'display:block;font-size:.8rem' }, 'Text under the staves becomes lyrics (check them after OCR). Pages without text are not slowed down.'),
+      ),
+      lyricsToggle,
+    ),
     h('div', { class: 'sheet-title' }, 'OCR server (optional)'),
     h(
       'p',
