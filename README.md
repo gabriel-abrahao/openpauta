@@ -5,6 +5,17 @@
 Browser-based sheet music player and choir-practice companion (installable PWA) for phone and desktop.
 Formerly called "Sheet Music Player".
 
+- **Free. Open source. Offline. No registration. No ads. No frills.**
+  Open the page or install it once, and your library, settings and even the OCR engine stay on your device, with nothing to sign up for and nothing to pay.
+- **No printer, no problem.**
+  Scores are laid out for reading on a phone or tablet, with a cursor that follows the music, page, horizontal or lyrics-only views, zoom, and an optional piano keyboard.
+- **No app, no problem.**
+  Share a single voice or any set of voices as MusicXML, audio or landscape images sized for a phone, so singers can follow along in whatever they already have.
+- **Import partial screenshots, scans, PDFs, or anything at all.**
+  Built-in sheet music recognition (OCR) turns images and PDFs, even several pages shared together from Android, into playable scores, either fully offline on your phone or much faster on a computer with the desktop app.
+- **Hear each voice.**
+  Mute, solo or rename any part, pick your own voice in My Voice mode to hear it highlighted, loop tricky bars with a speed ramp, and get your starting note before you sing.
+
 **Live:** https://gabriel-abrahao.github.io/sheet-music-playe/
 
 ## Features
@@ -14,7 +25,7 @@ Formerly called "Sheet Music Player".
 - Track mixer with mute / solo
 - Rename tracks (tap a name in the 🎚 track panel); names are kept per score, the file itself is not changed
 - Export selected tracks as PNG images sized for a phone held sideways (⚙ → Export images…), with transposition and renamed tracks applied
-- Transpose (±12 semitones, key signatures follow), speed 50–150 %, metronome, count-in
+- Transpose (±12 semitones, key signatures follow), tempo in BPM (¼× to 2× the written tempo), metronome, count-in
 - Per-score settings are remembered; works offline once loaded
 - Optional: import PDF / PNG / JPG through a local OCR server (`omr-server/`, uses homr); results are marked "needs review"
 - Several pages at once: add (or share) several images/PDFs together and they can be combined into one score —
