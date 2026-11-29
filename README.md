@@ -1,9 +1,8 @@
-# Pauta
+# OpenPauta
 
 *Free sheet music and choir practice. No accounts, no subscriptions.*
 
 Browser-based sheet music player and choir-practice companion (installable PWA) for phone and desktop.
-Formerly called "Sheet Music Player".
 
 > Mostly vibe coded with an AI assistant: tested, but not reviewed line by line. See [How this was made](#how-this-was-made-disclaimer).
 
@@ -27,7 +26,7 @@ Formerly called "Sheet Music Player".
   </tr>
 </table>
 
-**Live:** https://gabriel-abrahao.github.io/sheet-music-playe/
+**Live:** https://gabriel-abrahao.github.io/openpauta/
 
 ## Features
 - Local library (IndexedDB): add `.musicxml`, `.xml`, `.mxl` via picker or drag & drop; search; delete
@@ -47,15 +46,15 @@ Built on [alphaTab](https://alphatab.net) (rendering + synth), Dexie, Vite, vite
 
 ## Sharing from Android
 Install the app first (Chrome menu → **Install app** / **Add to Home screen**). It then appears in Android's
-share sheet as **Pauta**: share a screenshot, photo or PDF of sheet music and it is recognized right away
+share sheet as **OpenPauta**: share a screenshot, photo or PDF of sheet music and it is recognized right away
 (on-device OCR; the one-time engine download is confirmed first). Shared MusicXML/.mxl files are imported
 and opened directly, `.smplib` backups are restored. Works on Android/ChromeOS (Web Share Target); not on iOS.
 
 ## Desktop app (Windows, fully offline incl. OCR)
-One folder with the player, Python, homr and its models (~250 MB zip). Double-click `Pauta.exe`; it
+One folder with the player, Python, homr and its models (~250 MB zip). Double-click `OpenPauta.exe`; it
 opens the player in an app window and handles PDF/PNG/JPG import locally.
 
-- Download: Actions → "Desktop app (Windows)" → latest run → artifact `Pauta-windows`,
+- Download: Actions → "Desktop app (Windows)" → latest run → artifact `OpenPauta-windows`,
   or from Releases once a `v*` tag is pushed.
 - Build yourself: see `desktop/build.py` (needs `npm run build`, `pip install homr onnxruntime pyinstaller`, `homr --init`).
 
@@ -90,13 +89,13 @@ Each singer can get a track of their own:
   (stems up / down), or two-note chords into top / bottom notes. "Undo split" in the same list restores the original.
 
 ## How this was made (disclaimer)
-Pauta was mostly **vibe coded**: nearly all of the code, tests and documentation were written by an AI
+OpenPauta was mostly **vibe coded**: nearly all of the code, tests and documentation were written by an AI
 assistant (Claude, by Anthropic), directed, tried out and reviewed by a human who needed the app for choir practice.
 Most features have automated browser tests, but the code has not had a line-by-line human review, so expect
 rough edges, report bugs in the issues, and check anything important (especially OCR results) against the original score.
 
 ## Thanks
-Pauta is only a thin layer over excellent free software. Thank you to the people behind:
+OpenPauta is only a thin layer over excellent free software. Thank you to the people behind:
 
 - **[alphaTab](https://alphatab.net)** – renders the scores, plays them with its built-in synthesizer and drives the cursor.
 - **[homr](https://github.com/liebharc/homr)** – the optical music recognition that turns pictures and PDFs into scores, and the datasets it was trained on (DeepScoresV2, OpenScore, GrandStaff, Camera-PrIMuS, PDMX, MuseTrainer).
@@ -112,7 +111,7 @@ Pauta is only a thin layer over excellent free software. Thank you to the people
 Licenses of all of these: `THIRD_PARTY_NOTICES.md`.
 
 ## License
-Pauta is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
+OpenPauta is free software under the **GNU AGPL-3.0-or-later** (see `LICENSE`): you may use,
 study, modify and share it; if you distribute it, or run a modified version for others over a network,
 you must make your source code available under the same license.
 

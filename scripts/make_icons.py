@@ -1,5 +1,5 @@
 """
-Regenerates the Pauta icons from one motif: paper rounded square, four slightly wavy ink staff
+Regenerates the OpenPauta icons from one motif: paper rounded square, four slightly wavy ink staff
 lines (the third in coral) and an ink note head on the coral line.
 
     python scripts/make_icons.py      # needs playwright + Chrome (/usr/bin/google-chrome) and Pillow
@@ -33,7 +33,7 @@ def motif(scale=1.0, stroke=16, cx=256, cy=256):
 
 
 def svg(body, title=True):
-    t = "\n  <title>Pauta</title>" if title else ""
+    t = "\n  <title>OpenPauta</title>" if title else ""
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">{t}\n  {body}\n</svg>\n'
 
 

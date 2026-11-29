@@ -71,7 +71,7 @@ class LibraryDB extends Dexie {
   /** Small app state, e.g. the chosen storage folder handle. */
   kv!: Table<{ key: string; value: unknown }, string>;
   constructor() {
-    super('sheet-music-player');
+    super('sheet-music-player'); // name kept unchanged for compatibility with existing libraries
     this.version(1).stores({
       scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
     });

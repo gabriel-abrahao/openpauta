@@ -35,9 +35,10 @@ body { margin: 0; min-height: 100dvh; }
   background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line);
 }
 .topbar h1 { font-size: 1.15rem; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar h1.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.topbar h1.brand { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .brand-logo { width: 32px; height: 32px; flex: none; display: block; }
-.wordmark { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.6rem; line-height: 1; letter-spacing: .005em; padding-bottom: 2px; }
+.wordmark { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.2rem; line-height: 1; letter-spacing: 0; padding-bottom: 2px; color: var(--muted); white-space: nowrap; }
+.wordmark .wm-pauta { color: var(--ink); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

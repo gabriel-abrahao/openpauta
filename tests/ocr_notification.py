@@ -110,7 +110,7 @@ def main() -> int:
             check("done:live", (not real) or len(live_mid) == 1, f"real notifications={real}, live mid-run={live_mid}")
             check("done:removed", pg.evaluate(LIVE) == [], "progress notification closed at the end")
             fin = notes[-1] if notes else {}
-            check("done:completion", fin.get("tag") == "smp-ocr" and fin.get("title") == "Pauta · sheet music ready",
+            check("done:completion", fin.get("tag") == "smp-ocr" and fin.get("title") == "OpenPauta · sheet music ready",
                   f"last={fin.get('title')!r} tag={fin.get('tag')!r}")
             check("done:errors", not errs, f"{errs}")
             ctx.close()

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <title>Pauta</title>
+  <title>OpenPauta</title>
   <rect x="8" y="8" width="496" height="496" rx="112" fill="#F4EFE4" stroke="#E2D9C6" stroke-width="4"/>
   <path d="M 104.0 172.0 C 154.0 166.0 204.0 166.0 256.0 172.0 S 358.0 178.0 408.0 172.0" fill="none" stroke="#2B2A33" stroke-width="16.0" stroke-linecap="round"/>
   <path d="M 104.0 228.0 C 154.0 234.0 204.0 234.0 256.0 228.0 S 358.0 222.0 408.0 228.0" fill="none" stroke="#2B2A33" stroke-width="16.0" stroke-linecap="round"/>

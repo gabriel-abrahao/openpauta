@@ -1,5 +1,5 @@
 {
-  "name": "sheet-music-player",
+  "name": "openpauta",
   "version": "0.1.0",
   "description": "Browser-based sheet music player (PWA)",
   "scripts": {
@@ -36,6 +36,6 @@
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gabriel-abrahao/sheet-music-playe"
+    "url": "https://github.com/gabriel-abrahao/openpauta"
   }
 }

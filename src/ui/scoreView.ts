@@ -601,7 +601,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     recData = new Uint8Array(rec.data);
     recTitle = rec.title;
     recSubtitle = rec.subtitle;
-    document.title = `${rec.title} · Pauta`;
+    document.title = `${rec.title} · OpenPauta`;
     prefs = { ...(rec.prefs ?? {}) };
     if (prefs.zoom === undefined) prefs.zoom = window.innerWidth < 600 ? 0.8 : 1;
     viewport.classList.toggle('horizontal', prefs.layout === 'horizontal');
@@ -718,6 +718,6 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     window.removeEventListener('keydown', onEsc);
     api?.destroy();
     api = null;
-    document.title = 'Pauta';
+    document.title = 'OpenPauta';
   };
 }

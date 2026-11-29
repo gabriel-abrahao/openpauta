@@ -6,7 +6,7 @@ Prerequisites (done by .github/workflows/desktop.yml on Windows):
     pip install homr onnxruntime pyinstaller
     homr --init                                 # downloads the ONNX models into the homr package
 Then:
-    python desktop/build.py                     # -> desktop/dist/Pauta/
+    python desktop/build.py                     # -> desktop/dist/OpenPauta/
 """
 import os
 import sys
@@ -29,7 +29,7 @@ sep = os.pathsep
 icon = ROOT / "desktop" / "icon.ico"
 args = [
     str(ROOT / "omr-server" / "server.py"),
-    "--name=Pauta",
+    "--name=OpenPauta",
     "--onedir",  # one folder: fast start-up, models are not unpacked on every launch
     "--noconfirm",
     "--console",  # a small console window doubles as the "app is running" indicator
@@ -49,4 +49,4 @@ args = [
 if icon.exists():
     args.append(f"--icon={icon}")
 PyInstaller.__main__.run(args)
-print("Built:", ROOT / "desktop" / "dist" / "Pauta")
+print("Built:", ROOT / "desktop" / "dist" / "OpenPauta")

@@ -293,7 +293,7 @@ export function createMyVoice(host: MyVoiceHost) {
     });
     await shareFile(
       file,
-      `"${rec.title}" — my voice: ${voice}. Open the file in Pauta (${new URL('./', document.baseURI).href}); it selects "${voice}" as My Voice.`,
+      `"${rec.title}" — my voice: ${voice}. Open the file in OpenPauta (${new URL('./', document.baseURI).href}); it selects "${voice}" as My Voice.`,
     );
   }
 

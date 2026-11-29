@@ -1,7 +1,7 @@
-Pauta - desktop app (Windows)
+OpenPauta - desktop app (Windows)
 =============================
 
-Start:   double-click Pauta.exe
+Start:   double-click OpenPauta.exe
          The player opens in an app window (Edge/Chrome). A small console window
          shows that it is running - close it to quit.
 
@@ -20,8 +20,8 @@ Windows SmartScreen may warn the first time because the app is not code-signed:
 click "More info" -> "Run anyway".
 
 Options (run from a terminal):
-  Pauta.exe --port 9000        use another port
-  Pauta.exe --no-browser       don't open a window
-  Pauta.exe --host 0.0.0.0     also accept connections from your network
+  OpenPauta.exe --port 9000        use another port
+  OpenPauta.exe --no-browser       don't open a window
+  OpenPauta.exe --host 0.0.0.0     also accept connections from your network
 
 The OCR engine homr is licensed under AGPL-3.0: https://github.com/liebharc/homr

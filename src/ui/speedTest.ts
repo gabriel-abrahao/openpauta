@@ -101,7 +101,7 @@ export async function runSpeedTest(kind: SpeedTestKind): Promise<void> {
     const tEnd = performance.now();
     const d = getLastOcrDiagnostics();
     const lines = [
-      `Pauta — OCR speed test (${sample.label})`,
+      `OpenPauta — OCR speed test (${sample.label})`,
       `Date: ${new Date().toISOString()}`,
       '',
       ...deviceLines(),
@@ -131,7 +131,7 @@ export async function runSpeedTest(kind: SpeedTestKind): Promise<void> {
     report = lines.join('\n');
   } catch (e) {
     report = [
-      `Pauta — OCR speed test (${sample.label}) FAILED`,
+      `OpenPauta — OCR speed test (${sample.label}) FAILED`,
       `Error: ${(e as Error).message}`,
       `After: ${s(performance.now() - t0)}`,
       '',

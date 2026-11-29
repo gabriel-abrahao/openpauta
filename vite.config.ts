@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { alphaTab } from '@coderline/alphatab-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Relative base so the same build works on GitHub Pages (/sheet-music-playe/)
+// Relative base so the same build works on GitHub Pages (/openpauta/)
 // and on any other static host or sub-path.
 export default defineConfig({
   base: './',
@@ -15,8 +15,8 @@ export default defineConfig({
       injectRegister: false, // registered manually in src/pwa.ts
       includeAssets: ['icons/*.png', 'icons/*.svg', 'samples/*'],
       manifest: {
-        name: 'Pauta',
-        short_name: 'Pauta',
+        name: 'OpenPauta',
+        short_name: 'OpenPauta',
         description: 'Free sheet music and choir practice. No accounts, no subscriptions.',
         start_url: './',
         scope: './',

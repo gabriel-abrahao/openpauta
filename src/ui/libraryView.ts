@@ -527,7 +527,7 @@ export function renderLibrary(root: HTMLElement): () => void {
   );
   sheet.append(storageSection);
 
-  const REPO = 'https://github.com/gabriel-abrahao/sheet-music-playe';
+  const REPO = 'https://github.com/gabriel-abrahao/openpauta';
   const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   sheet.append(
     h(
@@ -538,7 +538,7 @@ export function renderLibrary(root: HTMLElement): () => void {
       h(
         'p',
         { class: 'faint' },
-        'Pauta is free software under the GNU AGPL-3.0-or-later. ',
+        'OpenPauta is free software under the GNU AGPL-3.0-or-later. ',
         link(REPO, 'Source code'),
         ' · ',
         link(`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`, 'Third-party licenses'),
@@ -609,9 +609,9 @@ export function renderLibrary(root: HTMLElement): () => void {
       { class: 'topbar' },
       h(
         'h1',
-        { class: 'brand', 'aria-label': 'Pauta · Library' },
+        { class: 'brand', 'aria-label': 'OpenPauta · Library' },
         h('img', { class: 'brand-logo', src: `${import.meta.env.BASE_URL}icons/pauta-mark.svg`, alt: '', width: '32', height: '32' }),
-        h('span', { class: 'wordmark' }, 'pauta'),
+        h('span', { class: 'wordmark' }, 'open', h('span', { class: 'wm-pauta' }, 'pauta')),
       ),
       pianoButton(),
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),

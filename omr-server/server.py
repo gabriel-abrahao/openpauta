@@ -1,5 +1,5 @@
 """
-Minimal local OMR (optical music recognition) server for the Pauta.
+Minimal local OMR (optical music recognition) server for OpenPauta.
 
 Wraps homr (https://github.com/liebharc/homr): PDF/PNG/JPG in, MusicXML out.
 
@@ -327,11 +327,11 @@ def main() -> None:
         server = ThreadingHTTPServer((a.host, a.port), Handler)
     except OSError:
         # Already running (e.g. double-clicked twice): just open the window.
-        print(f"Port {a.port} is in use; assuming Pauta is already running.")
+        print(f"Port {a.port} is in use; assuming OpenPauta is already running.")
         if Handler.static_dir and not a.no_browser:
             open_app_window(url)
         return
-    print("Pauta" if Handler.static_dir else "OMR server", f"running at {url}", flush=True)
+    print("OpenPauta" if Handler.static_dir else "OMR server", f"running at {url}", flush=True)
     print("Keep this window open while using the app. Close it to quit.", flush=True)
     if Handler.static_dir and not a.no_browser:
         threading.Timer(0.8, open_app_window, args=(url,)).start()
