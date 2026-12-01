@@ -30,6 +30,7 @@ Browser-based sheet music player and choir-practice companion (installable PWA) 
 
 ## Features
 - Local library (IndexedDB): add `.musicxml`, `.xml`, `.mxl` via picker or drag & drop; search; delete
+- Collections: group songs into setlists / song books (chips under the library header), select several songs at once, export a collection as a zip of MusicXML and import such zips
 - Page or horizontal layout, zoom, show all tracks or a single one
 - MIDI playback (built-in SoundFont), cursor that follows playback, tap a note to seek, seek bar
 - Track mixer with mute / solo
@@ -119,6 +120,19 @@ The AGPL is required because the OCR engine [homr](https://github.com/liebharc/h
 Its model weights were partly trained on a dataset licensed for non-commercial use only (Camera-PrIMuS),
 so commercial use of the OCR feature is not recommended. Third-party components and their licenses:
 `THIRD_PARTY_NOTICES.md`.
+
+## Collections
+Songs can be grouped into collections (setlists, song books); a song may be in several, and deleting a collection
+never deletes its songs. Under the library header, the chips **All · <collection> (n) · +** filter the list; inside a
+collection the songs follow the collection's own order. Use ⋮ on a song for **Add to collection…** (or **Remove from
+this collection**), **Select** (or a long press) to pick several songs for adding, zip export or deletion, and ⋮ next to the
+selected chip (or a long press on it) to rename, reorder, export or delete the collection. **Export as zip** writes one
+MusicXML file per song (`01-Title.musicxml`, …) plus `openpauta-collection.json`; importing a `.zip` with MusicXML files
+(from the file picker, drag & drop or the Android share sheet, with or without that manifest) offers to put the songs
+in a new collection and skips songs you already have. Collections are part of backups and of the storage-folder mirror.
+Format details: [docs/collections.md](docs/collections.md).
+
+<img src="docs/img/collections.png" width="240"> <img src="docs/img/collections-select.png" width="240">
 
 ## Piano keyboard
 Tap **🎹** in the top bar (library or score). The keyboard docks at the bottom third of the screen and

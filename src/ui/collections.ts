@@ -265,22 +265,25 @@ export function openZipImportSheet(zipName: string, zip: ZipContents, existing: 
         asColl.checked = zip.hasManifest || n > 1;
         const name = h('input', { type: 'text', class: 'search', 'aria-label': 'Collection name', maxlength: '80' });
         name.value = zip.name;
-        const modeNew = h('button', { class: 'seg', 'data-mode': 'new' }, 'Create new');
-        const modeOld = h('button', { class: 'seg on', 'data-mode': 'existing' }, 'Add to existing');
         let mode: 'new' | 'existing' = 'existing';
-        const clash = h('div', { class: 'coll-clash', hidden: true }, h('p', { class: 'faint coll-text' }, 'A collection with this name exists.'), h('div', { class: 'segmented' }, modeOld, modeNew));
+        const radio = (m: 'new' | 'existing', label: string) => {
+          const r = h('input', { type: 'radio', name: 'zip-mode', class: 'switch', 'data-mode': m, 'aria-label': label });
+          r.checked = m === mode;
+          r.addEventListener('change', () => (mode = m));
+          return h('label', { class: 'coll-row' }, h('span', { class: 'coll-row-name' }, label), r);
+        };
+        const clash = h(
+          'div',
+          { class: 'coll-clash', hidden: true },
+          h('p', { class: 'faint coll-text' }, 'A collection with this name exists.'),
+          radio('existing', 'Add to existing'),
+          radio('new', 'Create new'),
+        );
         const find = () => existing.find((c) => c.name.trim().toLowerCase() === name.value.trim().toLowerCase());
         const sync = () => {
           name.hidden = !asColl.checked;
           clash.hidden = !asColl.checked || !find();
         };
-        const setMode = (m: 'new' | 'existing') => {
-          mode = m;
-          modeNew.classList.toggle('on', m === 'new');
-          modeOld.classList.toggle('on', m === 'existing');
-        };
-        modeNew.addEventListener('click', () => setMode('new'));
-        modeOld.addEventListener('click', () => setMode('existing'));
         asColl.addEventListener('change', sync);
         name.addEventListener('input', sync);
         sync();

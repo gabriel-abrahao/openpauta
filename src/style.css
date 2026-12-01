@@ -471,3 +471,9 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .reorder-row .icon-btn { flex: none; width: 44px; height: 44px; }
 .reorder-row .icon-btn:disabled { opacity: .3; }
 .coll-clash { margin: 6px 0; }
+.sel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.sel-head .sel-count { margin: 0; }
+.sel-head .sel-delete { min-height: 40px; padding: 0 16px; }
+.sel-actions .btn { flex: 1 1 0; }
+.lib-selecting #toast { bottom: calc(130px + var(--dock, 0px) + env(safe-area-inset-bottom)); }
+.selecting .library { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }

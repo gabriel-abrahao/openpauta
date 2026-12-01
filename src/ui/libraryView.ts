@@ -145,6 +145,7 @@ export function renderLibrary(root: HTMLElement): () => void {
   async function importZip(file: File): Promise<string[]> {
     toast(`Reading ${file.name}…`, 120000);
     const zip = await readCollectionZip(file);
+    document.getElementById('toast')?.classList.remove('show');
     if (!zip.songs.length) {
       toast(zip.otherScores ? `"${file.name}" holds PDFs/images only; open those files directly to read them` : `No MusicXML files found in "${file.name}"`, 6000);
       return [];
@@ -426,34 +427,34 @@ export function renderLibrary(root: HTMLElement): () => void {
     const chosen = () => [...selected].map((id) => scores.find((s) => s.id === id)).filter((s): s is ScoreRecord => !!s);
     const n = selected.size;
     const need = (fn: () => void) => () => (selected.size ? fn() : toast('Select at least one song'));
+    const del = h(
+      'button',
+      {
+        class: 'btn danger sel-delete',
+        'data-act': 'sel-delete',
+        onclick: need(async () => {
+          const ok = await confirmSheet({
+            title: `Delete ${n} song${n === 1 ? '' : 's'}?`,
+            text: 'They are removed from the library and from all collections. This cannot be undone.',
+            confirm: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          await deleteScores([...selected]);
+          toast(`Deleted ${n} song${n === 1 ? '' : 's'}`);
+          selected.clear();
+          await refresh();
+        }),
+      },
+      'Delete',
+    );
     selBar.replaceChildren(
-      h('div', { class: 'sel-count' }, n ? `${n} selected` : 'Tap songs to select'),
+      h('div', { class: 'sel-head' }, h('div', { class: 'sel-count' }, n ? `${n} selected` : 'Tap songs to select'), del),
       h(
         'div',
         { class: 'sel-actions' },
         h('button', { class: 'btn', 'data-act': 'sel-add', onclick: need(() => void openCollectionPicker(chosen(), () => void refresh())) }, 'Add to collection…'),
         h('button', { class: 'btn', 'data-act': 'sel-export', onclick: need(() => void exportZip('Selection', chosen())) }, 'Export as zip…'),
-        h(
-          'button',
-          {
-            class: 'btn danger',
-            'data-act': 'sel-delete',
-            onclick: need(async () => {
-              const ok = await confirmSheet({
-                title: `Delete ${n} song${n === 1 ? '' : 's'}?`,
-                text: 'They are removed from the library and from all collections. This cannot be undone.',
-                confirm: 'Delete',
-                danger: true,
-              });
-              if (!ok) return;
-              await deleteScores([...selected]);
-              toast(`Deleted ${n} song${n === 1 ? '' : 's'}`);
-              selected.clear();
-              await refresh();
-            }),
-          },
-          'Delete',
-        ),
       ),
     );
   }
@@ -465,6 +466,7 @@ export function renderLibrary(root: HTMLElement): () => void {
     drawChips();
     drawSelBar();
     root.classList.toggle('selecting', selecting);
+    document.body.classList.toggle('lib-selecting', selecting);
     if (!scores.length) {
       listEl.append(
         h(
@@ -882,5 +884,6 @@ export function renderLibrary(root: HTMLElement): () => void {
     window.removeEventListener('drop', onDrop);
     document.removeEventListener('click', disarm);
     root.classList.remove('dragging');
+    document.body.classList.remove('lib-selecting');
   };
 }

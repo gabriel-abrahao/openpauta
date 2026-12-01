@@ -230,7 +230,7 @@ with sync_playwright() as p:
     check(s.locator("input[type=text]").input_value() == "Spring concert", "name prefilled from manifest")
     check(s.locator(".coll-clash").is_visible(), "name clash offers existing/new")
     pg.screenshot(path=str(OUT / "07-import-sheet.png"))
-    s.locator("[data-mode=new]").click()
+    s.locator("input[data-mode=new]").check()
     s.locator("[data-act=import]").click()
     wait_toast(pg, "already in your library")
     t = pg.text_content("#toast")
@@ -242,7 +242,7 @@ with sync_playwright() as p:
     # import once more into the existing one: all duplicates now
     add_files(pg, [zpath])
     s = sheet(pg, "Import zip")
-    s.locator("[data-mode=existing]").click()
+    s.locator("input[data-mode=existing]").check()
     s.locator("[data-act=import]").click()
     wait_toast(pg, "3 already in your library")
     pg.wait_for_timeout(400)
