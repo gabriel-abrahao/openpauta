@@ -7,7 +7,8 @@ export const BACKUP_EXT = '.smplib';
 
 export async function exportLibrary(): Promise<{ blob: Blob; name: string; count: number }> {
   const records = await db.scores.toArray();
-  const files: Zippable = { 'library.json': strToU8(JSON.stringify(toJson(records), null, 1)) };
+  const collections = await db.collections.toArray();
+  const files: Zippable = { 'library.json': strToU8(JSON.stringify(toJson(records, collections), null, 1)) };
   for (const r of records) {
     const f = filesFor(r);
     files[f.sourceFile] = [new Uint8Array(await r.source.arrayBuffer()), { level: 0 }];
@@ -24,19 +25,24 @@ export function isBackupFile(file: File): boolean {
 }
 
 /** Restores scores from a backup; existing scores (same content) are kept as they are. */
-export async function importLibrary(file: File): Promise<{ added: number; skipped: number }> {
+export async function importLibrary(file: File): Promise<{ added: number; skipped: number; collections: number }> {
   const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
   const lib = files['library.json'] ? parseJson(strFromU8(files['library.json'])) : null;
   if (!lib) throw new Error('Not an OpenPauta backup');
   let added = 0;
   let skipped = 0;
+  /** Song id in the backup → id of the same song in this library (a song with identical content may have another id here). */
+  const localId = new Map<string, string>();
   for (const e of lib.scores) {
     const src = files[e.sourceFile];
     const data = e.dataFile ? files[e.dataFile] : src;
-    if (!src || !data || (await db.scores.where('hash').equals(e.hash).count())) {
+    const existing = await db.scores.where('hash').equals(e.hash).first();
+    if (existing) localId.set(e.id, existing.id);
+    if (!src || !data || existing) {
       skipped++;
       continue;
     }
+    localId.set(e.id, e.id);
     const name = e.sourceFile.split('/').pop()!;
     const orig = e.originalFile ? files[e.originalFile] : undefined;
     await db.scores.add(
@@ -44,7 +50,21 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
     );
     added++;
   }
-  return { added, skipped };
+  // Collections: new ones are created, ones with the same id get the missing songs appended.
+  let collections = 0;
+  for (const c of lib.collections ?? []) {
+    const songIds = [...new Set(c.songIds.map((i) => localId.get(i)).filter((i): i is string => !!i))];
+    const have = await db.collections.get(c.id);
+    if (!have) {
+      await db.collections.add({ id: c.id, name: c.name, createdAt: c.createdAt ?? Date.now(), updatedAt: Date.now(), songIds });
+      collections++;
+    } else {
+      const known = new Set(have.songIds);
+      const more = songIds.filter((i) => !known.has(i));
+      if (more.length) await db.collections.update(c.id, { songIds: [...have.songIds, ...more], updatedAt: Date.now() });
+    }
+  }
+  return { added, skipped, collections };
 }
 
 export function download(blob: Blob, name: string): void {

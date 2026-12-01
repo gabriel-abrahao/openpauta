@@ -66,10 +66,24 @@ export interface ScoreRecord {
   prefs?: ScorePrefs;
 }
 
+/**
+ * A collection (setlist / song book). Membership AND order live here: `songIds` is the
+ * manual order of the songs; a song may be in any number of collections. Scores carry no
+ * collection field, so deleting a collection never touches a song.
+ */
+export interface Collection {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  songIds: string[];
+}
+
 class LibraryDB extends Dexie {
   scores!: Table<ScoreRecord, string>;
   /** Small app state, e.g. the chosen storage folder handle. */
   kv!: Table<{ key: string; value: unknown }, string>;
+  collections!: Table<Collection, string>;
   constructor() {
     super('sheet-music-player'); // name kept unchanged for compatibility with existing libraries
     this.version(1).stores({
@@ -78,6 +92,12 @@ class LibraryDB extends Dexie {
     this.version(2).stores({
       scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
       kv: 'key',
+    });
+    // v3: collections (new table only; scores and kv are carried over untouched).
+    this.version(3).stores({
+      scores: 'id, title, composer, &hash, addedAt, lastOpenedAt',
+      kv: 'key',
+      collections: 'id, name, updatedAt',
     });
   }
 }

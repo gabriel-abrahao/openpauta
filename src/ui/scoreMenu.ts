@@ -1,13 +1,14 @@
 /** Per-score action sheet in the library ("⋮"). */
-import { deleteScore, updateScoreInfo } from '../library/library';
-import type { ScoreRecord } from '../library/db';
+import { deleteScore, removeFromCollection, updateScoreInfo } from '../library/library';
+import type { Collection, ScoreRecord } from '../library/db';
+import { openCollectionPicker } from './collections';
 import { exportMusicXml, exportOriginal } from '../storage/exportScore';
 import { h, toast } from './dom';
 import { sheetHandle } from './sheet';
 
 const RESULT_TEXT = { shared: 'Shared', downloaded: 'Downloaded', cancelled: '' } as const;
 
-export function openScoreMenu(rec: ScoreRecord, onChanged: () => void): void {
+export function openScoreMenu(rec: ScoreRecord, onChanged: () => void, inCollection?: Collection): void {
   const scrim = h('div', { class: 'scrim' });
   const close = () => {
     scrim.remove();
@@ -46,6 +47,23 @@ export function openScoreMenu(rec: ScoreRecord, onChanged: () => void): void {
       'div',
       { class: 'menu' },
       h('button', { class: 'menu-item', onclick: () => { close(); openRenameSheet(rec, onChanged); } }, 'Rename / subtitle…'),
+      h('button', { class: 'menu-item', 'data-act': 'add-to-collection', onclick: () => { close(); void openCollectionPicker([rec], onChanged); } }, 'Add to collection…'),
+      inCollection
+        ? h(
+            'button',
+            {
+              class: 'menu-item',
+              'data-act': 'remove-from-collection',
+              onclick: async () => {
+                await removeFromCollection(inCollection.id, [rec.id]);
+                close();
+                toast(`Removed from "${inCollection.name}"`);
+                onChanged();
+              },
+            },
+            'Remove from this collection',
+          )
+        : null,
       h('button', { class: 'menu-item', onclick: run(() => exportMusicXml(rec), 'MusicXML') }, 'Export MusicXML'),
       isMusicXmlSource
         ? null

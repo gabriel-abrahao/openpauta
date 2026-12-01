@@ -4,7 +4,7 @@
  * OCR models are stored there instead of the browser cache. The browser database stays
  * the working copy; the folder survives clearing browser data and can be backed up/synced.
  */
-import { db, type ScoreRecord } from '../library/db';
+import { db, type Collection, type ScoreRecord } from '../library/db';
 import { type FsDirHandle, folderPickerSupported, pickFolder, readFile, removeFile, writeFile } from './fsAccess';
 import { filesFor, fromEntry, parseJson, toJson } from './libraryFormat';
 
@@ -115,7 +115,8 @@ export function syncFolder(): Promise<SyncResult> {
       if (f.dataFile && !(await readFile(dir, f.dataFile))) await writeFile(dir, f.dataFile, r.data);
       if (f.originalFile && r.originalData && !(await readFile(dir, f.originalFile))) await writeFile(dir, f.originalFile, r.originalData);
     }
-    await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
+    if (restored) await restoreCollections(lib?.collections ?? []);
+    await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
     return { restored, written };
   })().finally(() => {
     syncing = null;
@@ -127,6 +128,16 @@ export function syncFolder(): Promise<SyncResult> {
   return syncing;
 }
 
+/** Collections found in the folder that this browser lacks (fresh browser): added, keeping only songs that exist here. */
+async function restoreCollections(list: Collection[]): Promise<void> {
+  const have = new Set((await db.collections.toArray()).map((c) => c.id));
+  const ids = new Set((await db.scores.toArray()).map((r) => r.id));
+  for (const c of list) {
+    if (have.has(c.id)) continue;
+    await db.collections.add({ ...c, songIds: c.songIds.filter((i) => ids.has(i)) }).catch(() => {});
+  }
+}
+
 /** Remove a deleted score's files from the folder (otherwise the next sync would restore it). */
 export async function removeFromFolder(r: ScoreRecord): Promise<void> {
   const dir = await grantedFolder();
@@ -135,7 +146,7 @@ export async function removeFromFolder(r: ScoreRecord): Promise<void> {
   await removeFile(dir, f.sourceFile);
   if (f.dataFile) await removeFile(dir, f.dataFile);
   if (f.originalFile) await removeFile(dir, f.originalFile);
-  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
+  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
 }
 
 /**
@@ -150,7 +161,7 @@ export async function rewriteScoreFiles(before: ScoreRecord, after: ScoreRecord)
   for (const p of [old.dataFile, old.originalFile]) if (p && p !== now.dataFile && p !== now.originalFile) await removeFile(dir, p);
   if (now.dataFile) await writeFile(dir, now.dataFile, after.data);
   if (now.originalFile && after.originalData) await writeFile(dir, now.originalFile, after.originalData);
-  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray()), null, 1));
+  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
 }
 
 let pendingWrite: number | undefined;

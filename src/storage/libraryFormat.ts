@@ -7,7 +7,7 @@
  *   scores/<Title> [abcd1234].edited.musicxml   edited MusicXML (e.g. voices split) of a MusicXML import
  *   scores/<Title> [abcd1234].original.<ext>    the score before editing (for "Undo")
  */
-import type { ScoreRecord } from '../library/db';
+import type { Collection, ScoreRecord } from '../library/db';
 
 export const LIBRARY_FORMAT = 'sheet-music-player-library';
 
@@ -21,6 +21,8 @@ export interface LibraryJson {
   version: 1;
   savedAt: number;
   scores: LibraryEntry[];
+  /** Collections (setlists) with their ordered song ids; absent in libraries saved before collections existed. */
+  collections?: Collection[];
 }
 
 const MUSICXML_EXT = ['.musicxml', '.xml', '.mxl'];
@@ -56,14 +58,17 @@ export function toEntry(r: ScoreRecord): LibraryEntry {
   return { ...meta, ...filesFor(r) };
 }
 
-export function toJson(records: ScoreRecord[]): LibraryJson {
-  return { format: LIBRARY_FORMAT, version: 1, savedAt: Date.now(), scores: records.map(toEntry) };
+export function toJson(records: ScoreRecord[], collections: Collection[] = []): LibraryJson {
+  return { format: LIBRARY_FORMAT, version: 1, savedAt: Date.now(), scores: records.map(toEntry), collections };
 }
 
 export function parseJson(text: string): LibraryJson | null {
   try {
     const j = JSON.parse(text) as LibraryJson;
-    return j && j.format === LIBRARY_FORMAT && Array.isArray(j.scores) ? j : null;
+    if (!j || j.format !== LIBRARY_FORMAT || !Array.isArray(j.scores)) return null;
+    if (!Array.isArray(j.collections)) j.collections = []; // old backups / folders
+    j.collections = j.collections.filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string' && Array.isArray(c.songIds));
+    return j;
   } catch {
     return null;
   }

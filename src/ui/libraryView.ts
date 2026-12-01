@@ -1,6 +1,10 @@
 import { acceptedExtensions } from '../importers';
-import { addFiles, deleteScore, listScores, matches, type AddOutcome } from '../library/library';
-import type { ScoreRecord } from '../library/db';
+import { addFiles, createCollection, deleteScores, listCollections, listScores, matches, type AddOutcome } from '../library/library';
+import type { Collection, ScoreRecord } from '../library/db';
+import { askName, confirmSheet, openCollectionMenu, openCollectionPicker, openZipImportSheet } from './collections';
+import { buildCollectionZip, isCollectionZip, readCollectionZip } from '../storage/collectionZip';
+import { importZipSongs } from '../library/collectionImport';
+import { shareOrDownload } from '../storage/exportScore';
 import { h, toast } from './dom';
 import { clearSharedMarker, sharedMarker, takeSharedFiles } from '../share/receive';
 import { getSettings, saveSettings } from '../settings';
@@ -57,11 +61,31 @@ export function renderLibrary(root: HTMLElement): () => void {
   let query = '';
   let scores: ScoreRecord[] = [];
   let armedDelete: string | null = null;
+  let collections: Collection[] = [];
+  const LAST_KEY = 'smp.collection';
+  let activeId: string | null = (() => {
+    try {
+      return localStorage.getItem(LAST_KEY) || null;
+    } catch {
+      return null;
+    }
+  })();
+  let selecting = false;
+  const selected = new Set<string>();
+  const setActive = (id: string | null) => {
+    activeId = id;
+    try {
+      if (id) localStorage.setItem(LAST_KEY, id);
+      else localStorage.removeItem(LAST_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const fileInput = h('input', {
     type: 'file',
     multiple: true,
-    accept: [...acceptedExtensions, BACKUP_EXT].join(','),
+    accept: [...acceptedExtensions, BACKUP_EXT, '.zip'].join(','),
     hidden: true,
   });
   const listEl = h('ul', { class: 'score-list' });
@@ -88,7 +112,15 @@ export function renderLibrary(root: HTMLElement): () => void {
         toast(`Could not restore "${b.name}": ${(e as Error).message}`, 6000);
       }
     }
-    let scores = all.filter((f) => !isBackupFile(f));
+    // Zips: a collection (setlist) or a bundle of MusicXML files. (.mxl/.mscz are zips too, but not named .zip.)
+    for (const z of all.filter((f) => !isBackupFile(f) && isCollectionZip(f))) {
+      try {
+        added.push(...(await importZip(z)));
+      } catch (e) {
+        toast(`Could not read "${z.name}": ${(e as Error).message}`, 6000);
+      }
+    }
+    let scores = all.filter((f) => !isBackupFile(f) && !isCollectionZip(f));
     // Several images (maybe with PDFs) at once: offer to read them as pages of one score.
     const pageFiles = scores.filter((f) => isImage(f) || isPdf(f));
     if (pageFiles.length >= 2 && pageFiles.some(isImage)) {
@@ -107,6 +139,34 @@ export function renderLibrary(root: HTMLElement): () => void {
     }
     await refresh();
     return added;
+  }
+
+  /** Reads a zip, asks what to do, imports sequentially. Returns ids of newly added songs. */
+  async function importZip(file: File): Promise<string[]> {
+    toast(`Reading ${file.name}…`, 120000);
+    const zip = await readCollectionZip(file);
+    if (!zip.songs.length) {
+      toast(zip.otherScores ? `"${file.name}" holds PDFs/images only; open those files directly to read them` : `No MusicXML files found in "${file.name}"`, 6000);
+      return [];
+    }
+    const choice = await openZipImportSheet(file.name, zip, collections);
+    if (!choice) {
+      toast('Import cancelled');
+      return [];
+    }
+    const r = await importZipSongs(zip, choice.target, (t) => toast(t, 120000));
+    const parts = [`Added ${r.added}`];
+    if (r.already) parts.push(`${r.already} already in your library`);
+    if (r.collection) parts.push(`collection "${r.collection}"`);
+    if (zip.otherScores) parts.push(`${zip.otherScores} PDF/image skipped`);
+    if (r.failed.length) parts.push(`${r.failed.length} failed: ${r.failed.join('; ')}`);
+    toast(parts.join(' · '), 7000);
+    if (r.collection) {
+      const c = (await listCollections()).find((x) => x.name === r.collection);
+      if (c) setActive(c.id);
+    }
+    await refresh();
+    return [];
   }
 
   /** Files shared from Android's share sheet (stored by the service worker). */
@@ -168,7 +228,7 @@ export function renderLibrary(root: HTMLElement): () => void {
           ev.preventDefault();
           ev.stopPropagation();
           if (armedDelete === s.id) {
-            await deleteScore(s.id);
+            await deleteScores([s.id]);
             armedDelete = null;
             toast(`Deleted "${s.title}"`);
             await refresh();
@@ -180,12 +240,13 @@ export function renderLibrary(root: HTMLElement): () => void {
       },
       armed ? 'Delete?' : '✕',
     );
-    return h(
-      'li',
-      {},
-      h(
+    const check = h('input', { type: 'checkbox', class: 'score-check', 'aria-label': `Select ${s.title}` });
+    check.checked = selected.has(s.id);
+    const active = collections.find((c) => c.id === activeId);
+    const link = h(
         'a',
-        { class: 'score-card', href: `#/score/${encodeURIComponent(s.id)}` },
+        { class: selecting ? 'score-card selecting' : 'score-card', href: `#/score/${encodeURIComponent(s.id)}`, 'data-id': s.id },
+        selecting ? check : null,
         h(
           'div',
           { class: 'score-main' },
@@ -210,19 +271,200 @@ export function renderLibrary(root: HTMLElement): () => void {
             onclick: (ev: Event) => {
               ev.preventDefault();
               ev.stopPropagation();
-              openScoreMenu(s, () => void refresh());
+              openScoreMenu(s, () => void refresh(), active);
             },
           },
           '⋮',
         ),
         del,
+      );
+    // Selection mode: tapping toggles instead of opening; a long press starts it.
+    link.addEventListener('click', (ev) => {
+      if (suppressClick) {
+        ev.preventDefault();
+        suppressClick = false;
+      } else if (selecting) {
+        ev.preventDefault();
+        toggleSelected(s.id);
+      }
+    });
+    let pressTimer: number | undefined;
+    let startX = 0;
+    let startY = 0;
+    const cancelPress = () => clearTimeout(pressTimer);
+    link.addEventListener('pointerdown', (ev) => {
+      if ((ev.target as HTMLElement).closest('button')) return;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      cancelPress();
+      pressTimer = window.setTimeout(() => {
+        suppressClick = true;
+        setTimeout(() => (suppressClick = false), 700);
+        if (!selecting) startSelecting();
+        toggleSelected(s.id, true);
+      }, 550);
+    });
+    link.addEventListener('pointermove', (ev) => Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8 && cancelPress());
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) link.addEventListener(t, cancelPress);
+    link.addEventListener('contextmenu', (ev) => {
+      if (suppressClick || selecting) ev.preventDefault();
+    });
+    return h('li', {}, link);
+  }
+
+  let suppressClick = false;
+  function startSelecting() {
+    selecting = true;
+    selected.clear();
+    draw();
+  }
+  function stopSelecting() {
+    selecting = false;
+    selected.clear();
+    draw();
+  }
+  function toggleSelected(id: string, on?: boolean) {
+    if (on ?? !selected.has(id)) selected.add(id);
+    else selected.delete(id);
+    draw();
+  }
+
+  const activeCollection = () => collections.find((c) => c.id === activeId) ?? null;
+  /** Songs in display order: the library order, or the collection's own order. */
+  function baseList(): ScoreRecord[] {
+    const c = activeCollection();
+    if (!c) return scores;
+    const byId = new Map(scores.map((s) => [s.id, s]));
+    return c.songIds.map((i) => byId.get(i)).filter((s): s is ScoreRecord => !!s);
+  }
+
+  async function exportZip(name: string, songs: ScoreRecord[]) {
+    try {
+      const z = buildCollectionZip(name, songs);
+      if (!z.exported) return toast('Nothing could be exported', 5000);
+      const r = await shareOrDownload(z.file);
+      const note = z.skipped.length ? ` · skipped ${z.skipped.length}: ${z.skipped.map((s) => s.title).join(', ')}` : '';
+      if (r !== 'cancelled') toast(`${r === 'shared' ? 'Shared' : 'Downloaded'} ${z.file.name} (${z.exported} song${z.exported === 1 ? '' : 's'})${note}`, 6000);
+    } catch (e) {
+      toast(`Export failed: ${(e as Error).message}`, 6000);
+    }
+  }
+
+  const chipRow = h('div', { class: 'coll-chips', role: 'toolbar', 'aria-label': 'Collections' });
+  function drawChips() {
+    chipRow.replaceChildren();
+    const mk = (label: string, id: string | null, extra = '') => {
+      const on = id === activeId;
+      const b = h('button', { class: `coll-chip${on ? ' on' : ''}${extra}`, 'data-coll': id ?? 'all', 'aria-pressed': on ? 'true' : 'false' }, label);
+      b.addEventListener('click', () => {
+        if (chipPressed) return (chipPressed = false);
+        setActive(id);
+        draw();
+      });
+      return b;
+    };
+    chipRow.append(mk('All', null));
+    for (const c of collections) {
+      const b = mk(`${c.name} (${c.songIds.length})`, c.id);
+      let t: number | undefined;
+      b.addEventListener('pointerdown', () => {
+        t = window.setTimeout(() => {
+          chipPressed = true;
+          setTimeout(() => (chipPressed = false), 700);
+          openMenu(c);
+        }, 550);
+      });
+      for (const e of ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'] as const) b.addEventListener(e, () => clearTimeout(t));
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      chipRow.append(b);
+      if (c.id === activeId)
+        chipRow.append(h('button', { class: 'coll-more', 'aria-label': `Collection actions for ${c.name}`, 'data-act': 'collection-menu', onclick: () => openMenu(c) }, '⋮'));
+    }
+    chipRow.append(
+      h(
+        'button',
+        {
+          class: 'coll-chip add',
+          'aria-label': 'New collection',
+          'data-act': 'new-collection',
+          onclick: async () => {
+            const name = await askName({ title: 'New collection', placeholder: 'e.g. Spring concert', confirm: 'Create' });
+            if (!name) return;
+            const c = await createCollection(name);
+            setActive(c.id);
+            await refresh();
+          },
+        },
+        '+',
+      ),
+    );
+    chipRow.querySelector('.coll-chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+  let chipPressed = false;
+  function openMenu(c: Collection) {
+    openCollectionMenu(
+      c,
+      {
+        onChanged: () => void refresh(),
+        exportZip: (cc) => void exportZip(cc.name, baseListOf(cc)),
+      },
+      async () => baseListOf(c),
+    );
+  }
+  function baseListOf(c: Collection): ScoreRecord[] {
+    const byId = new Map(scores.map((s) => [s.id, s]));
+    return c.songIds.map((i) => byId.get(i)).filter((s): s is ScoreRecord => !!s);
+  }
+
+  const selBar = h('div', { class: 'sel-bar', hidden: true, role: 'toolbar', 'aria-label': 'Selection actions' });
+  const selectBtn = h('button', { class: 'btn select-btn', 'data-act': 'select', onclick: () => (selecting ? stopSelecting() : startSelecting()) }, 'Select');
+  function drawSelBar() {
+    selBar.hidden = !selecting;
+    selectBtn.textContent = selecting ? 'Done' : 'Select';
+    if (!selecting) return;
+    /** In the order the songs were tapped. */
+    const chosen = () => [...selected].map((id) => scores.find((s) => s.id === id)).filter((s): s is ScoreRecord => !!s);
+    const n = selected.size;
+    const need = (fn: () => void) => () => (selected.size ? fn() : toast('Select at least one song'));
+    selBar.replaceChildren(
+      h('div', { class: 'sel-count' }, n ? `${n} selected` : 'Tap songs to select'),
+      h(
+        'div',
+        { class: 'sel-actions' },
+        h('button', { class: 'btn', 'data-act': 'sel-add', onclick: need(() => void openCollectionPicker(chosen(), () => void refresh())) }, 'Add to collection…'),
+        h('button', { class: 'btn', 'data-act': 'sel-export', onclick: need(() => void exportZip('Selection', chosen())) }, 'Export as zip…'),
+        h(
+          'button',
+          {
+            class: 'btn danger',
+            'data-act': 'sel-delete',
+            onclick: need(async () => {
+              const ok = await confirmSheet({
+                title: `Delete ${n} song${n === 1 ? '' : 's'}?`,
+                text: 'They are removed from the library and from all collections. This cannot be undone.',
+                confirm: 'Delete',
+                danger: true,
+              });
+              if (!ok) return;
+              await deleteScores([...selected]);
+              toast(`Deleted ${n} song${n === 1 ? '' : 's'}`);
+              selected.clear();
+              await refresh();
+            }),
+          },
+          'Delete',
+        ),
       ),
     );
   }
 
   function draw() {
-    const visible = scores.filter((s) => matches(s, query));
+    const base = baseList();
+    const visible = base.filter((s) => matches(s, query));
     listEl.replaceChildren();
+    drawChips();
+    drawSelBar();
+    root.classList.toggle('selecting', selecting);
     if (!scores.length) {
       listEl.append(
         h(
@@ -233,6 +475,8 @@ export function renderLibrary(root: HTMLElement): () => void {
           h('button', { class: 'btn', onclick: addSample }, 'Add sample score'),
         ),
       );
+    } else if (activeCollection() && !base.length) {
+      listEl.append(h('li', { class: 'empty faint' }, 'This collection is empty. Use ⋮ on a song, then "Add to collection…", or tap Select.'));
     } else if (!visible.length) {
       listEl.append(h('li', { class: 'empty faint' }, `No scores match "${query}".`));
     } else {
@@ -241,7 +485,9 @@ export function renderLibrary(root: HTMLElement): () => void {
   }
 
   async function refresh() {
-    scores = await listScores();
+    [scores, collections] = await Promise.all([listScores(), listCollections()]);
+    if (activeId && !collections.some((c) => c.id === activeId)) setActive(null);
+    for (const id of [...selected]) if (!scores.some((s) => s.id === id)) selected.delete(id);
     draw();
   }
 
@@ -617,7 +863,8 @@ export function renderLibrary(root: HTMLElement): () => void {
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
       h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
     ),
-    h('main', { class: 'library' }, jobBanner, banner, search, listEl),
+    h('main', { class: 'library' }, jobBanner, banner, h('div', { class: 'lib-tools' }, search, selectBtn), chipRow, listEl),
+    selBar,
     fileInput,
     dropHint,
     scrim,

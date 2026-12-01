@@ -6,6 +6,8 @@ const EXT_BY_TYPE: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/webp': '.webp',
   'application/pdf': '.pdf',
+  'application/zip': '.zip',
+  'application/x-zip-compressed': '.zip',
   'application/vnd.recordare.musicxml+xml': '.musicxml',
   'application/vnd.recordare.musicxml': '.mxl',
   'application/xml': '.xml',

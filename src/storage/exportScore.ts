@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import type { ScoreRecord } from '../library/db';
 import { download } from './backup';
 
-function safeName(s: string): string {
+export function safeName(s: string): string {
   return s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'score';
 }
 

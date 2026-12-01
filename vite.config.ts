@@ -57,6 +57,7 @@ export default defineConfig({
                   '.mscz',
                   '.mscx',
                   '.smplib',
+                  '.zip',
                   '.pdf',
                   '.png',
                   '.jpg',

@@ -1,4 +1,4 @@
-import { db, type ScorePrefs, type ScoreRecord } from './db';
+import { db, type Collection, type ScorePrefs, type ScoreRecord } from './db';
 import { findImporter } from '../importers';
 import { removeFromFolder, rewriteScoreFiles, scheduleFolderSync } from '../storage/folder';
 import { musicXmlText } from '../storage/exportScore';
@@ -6,7 +6,7 @@ import { analyzeParts, splitPart, type SplitMode } from '../score/splitVoices';
 
 export type AddOutcome =
   | { file: string; ok: true; record: ScoreRecord }
-  | { file: string; ok: false; duplicate?: boolean; error: string };
+  | { file: string; ok: false; duplicate?: boolean; existingId?: string; error: string };
 
 async function sha256(buf: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', buf);
@@ -23,7 +23,7 @@ export async function addFile(file: File, onProgress?: (text: string, fraction?:
 
   const hash = await sha256(await file.arrayBuffer());
   const existing = await db.scores.where('hash').equals(hash).first();
-  if (existing) return { file: file.name, ok: false, duplicate: true, error: `Already in library as "${existing.title}"` };
+  if (existing) return { file: file.name, ok: false, duplicate: true, existingId: existing.id, error: `Already in library as "${existing.title}"` };
 
   try {
     const res = await importer.import(file, onProgress);
@@ -72,8 +72,95 @@ export function getScore(id: string): Promise<ScoreRecord | undefined> {
 
 export async function deleteScore(id: string): Promise<void> {
   const rec = await db.scores.get(id);
-  await db.scores.delete(id);
+  await db.transaction('rw', db.scores, db.collections, async () => {
+    await db.scores.delete(id);
+    await pruneCollections([id]);
+  });
   if (rec) await removeFromFolder(rec).catch(() => {});
+}
+
+export async function deleteScores(ids: string[]): Promise<void> {
+  for (const id of ids) await deleteScore(id);
+}
+
+// ---- collections (setlists / song books) ----
+
+/** Removes song ids from every collection (used when songs are deleted). */
+async function pruneCollections(songIds: string[]): Promise<void> {
+  const gone = new Set(songIds);
+  for (const c of await db.collections.toArray()) {
+    if (c.songIds.some((i) => gone.has(i))) await db.collections.update(c.id, { songIds: c.songIds.filter((i) => !gone.has(i)), updatedAt: Date.now() });
+  }
+}
+
+export function listCollections(): Promise<Collection[]> {
+  return db.collections.toArray().then((l) => l.sort((a, b) => a.createdAt - b.createdAt));
+}
+
+export async function createCollection(name: string, songIds: string[] = []): Promise<Collection> {
+  const n = name.trim();
+  if (!n) throw new Error('The name cannot be empty');
+  const now = Date.now();
+  const c: Collection = { id: newId(), name: n.slice(0, 80), createdAt: now, updatedAt: now, songIds: [...new Set(songIds)] };
+  await db.collections.add(c);
+  scheduleFolderSync();
+  return c;
+}
+
+export async function renameCollection(id: string, name: string): Promise<void> {
+  const n = name.trim();
+  if (!n) throw new Error('The name cannot be empty');
+  await db.collections.update(id, { name: n.slice(0, 80), updatedAt: Date.now() });
+  scheduleFolderSync();
+}
+
+/** Deletes the collection only; its songs stay in the library. */
+export async function deleteCollection(id: string): Promise<void> {
+  await db.collections.delete(id);
+  scheduleFolderSync();
+}
+
+/** Appends songs (those not yet in it) at the end of the collection; returns how many were added. */
+export async function addToCollection(id: string, songIds: string[]): Promise<number> {
+  const c = await db.collections.get(id);
+  if (!c) throw new Error('Collection not found');
+  const have = new Set(c.songIds);
+  const add = [...new Set(songIds)].filter((s) => !have.has(s));
+  if (add.length) await db.collections.update(id, { songIds: [...c.songIds, ...add], updatedAt: Date.now() });
+  scheduleFolderSync();
+  return add.length;
+}
+
+export async function removeFromCollection(id: string, songIds: string[]): Promise<void> {
+  const c = await db.collections.get(id);
+  if (!c) return;
+  const gone = new Set(songIds);
+  await db.collections.update(id, { songIds: c.songIds.filter((s) => !gone.has(s)), updatedAt: Date.now() });
+  scheduleFolderSync();
+}
+
+/** Sets which collections one song is in (checkbox sheet); new memberships go to the end. */
+export async function setSongCollections(songId: string, collectionIds: string[]): Promise<void> {
+  const want = new Set(collectionIds);
+  for (const c of await db.collections.toArray()) {
+    const has = c.songIds.includes(songId);
+    if (want.has(c.id) && !has) await db.collections.update(c.id, { songIds: [...c.songIds, songId], updatedAt: Date.now() });
+    else if (!want.has(c.id) && has) await db.collections.update(c.id, { songIds: c.songIds.filter((s) => s !== songId), updatedAt: Date.now() });
+  }
+  scheduleFolderSync();
+}
+
+/** Moves a song one place up (-1) or down (+1) inside a collection. */
+export async function moveInCollection(id: string, songId: string, delta: -1 | 1): Promise<void> {
+  const c = await db.collections.get(id);
+  if (!c) return;
+  const from = c.songIds.indexOf(songId);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= c.songIds.length) return;
+  const ids = [...c.songIds];
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  await db.collections.update(id, { songIds: ids, updatedAt: Date.now() });
+  scheduleFolderSync();
 }
 
 /** Rename a score and/or set its subtitle (empty subtitle removes it). */
