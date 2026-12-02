@@ -43,7 +43,7 @@ export function noteOnsets(api: alphaTab.AlphaTabApi, tracks: Set<number>): numb
   const out = new Set<number>([0]);
   for (const mb of api.tickCache?.masterBars ?? []) {
     for (let bl = mb.firstBeat; bl; bl = bl.nextBeat) {
-      if (bl.highlightedBeats.some((h) => tracks.has(h.beat.voice.bar.staff.track.index) && !h.beat.isRest && h.beat.notes.length > 0)) out.add(bl.start);
+      if (bl.highlightedBeats.some((h) => tracks.has(h.beat.voice.bar.staff.track.index) && !h.beat.isRest && h.beat.notes.length > 0)) out.add(mb.start + bl.start); // beat lookups are relative to their bar
     }
   }
   return [...out].sort((a, b) => a - b);

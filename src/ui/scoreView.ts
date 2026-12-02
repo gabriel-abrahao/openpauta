@@ -12,6 +12,7 @@ import { h, toast } from './dom';
 import { piano, pianoButton, trackColor } from './piano';
 import { sheetHandle } from './sheet';
 import { createKeyNav } from './keyNav';
+import { padAnacrusis } from '../score/anacrusis';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** Playback is stored as a ratio of the written tempo (prefs.speed); the UI shows and edits BPM. */
@@ -652,6 +653,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     const a = api;
     a.playbackSpeed = prefs.speed ?? 1;
     (window as unknown as { __scoreApi?: unknown }).__scoreApi = a; // for tests and debugging
+    (window as unknown as { __padAnacrusis?: unknown }).__padAnacrusis = padAnacrusis;
 
     a.error.on((e) => {
       status.textContent = `Error: ${(e as Error).message ?? e}`;
