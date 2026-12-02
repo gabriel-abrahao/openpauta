@@ -477,3 +477,6 @@ html.piano-docked .transport { padding-bottom: 10px; }
 .sel-actions .btn { flex: 1 1 0; }
 .lib-selecting #toast { bottom: calc(130px + var(--dock, 0px) + env(safe-area-inset-bottom)); }
 .selecting .library { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+
+/* keyboard shortcut hint in the score settings sheet */
+.kbd-hint { margin-top: 0.5rem; font-size: 0.8rem; }

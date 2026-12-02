@@ -11,6 +11,7 @@ import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../play
 import { h, toast } from './dom';
 import { piano, pianoButton, trackColor } from './piano';
 import { sheetHandle } from './sheet';
+import { createKeyNav } from './keyNav';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** Playback is stored as a ratio of the written tempo (prefs.speed); the UI shows and edits BPM. */
@@ -128,6 +129,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     row('Metronome', metroToggle),
     row('Count-in', countInToggle),
     row('Export', exportBtn),
+    h('div', { class: 'hint faint kbd-hint' }, 'Keyboard: ← → bar, Shift+← → note, Space play/pause'),
   );
   const scrim = h('div', { class: 'scrim', hidden: true });
 
@@ -582,6 +584,28 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     playBtn.click();
   };
   window.addEventListener('keydown', onKey);
+  const nav = createKeyNav({
+    api: () => api,
+    score: () => score,
+    tracksInView: () => {
+      if (!score) return new Set<number>();
+      const me = prefs.myVoice;
+      if (me !== undefined && me < score.tracks.length) return new Set([me]);
+      const v = prefs.trackView ?? 'all';
+      return v === 'all' ? new Set(score.tracks.map((t) => t.index)) : new Set([score.tracks[v]?.index ?? 0]);
+    },
+    blocked: () => !scrim.hidden || !!document.querySelector('.sheet:not([hidden]), [role="dialog"]:not([hidden]), dialog[open], [aria-modal="true"]:not([hidden])'),
+    reveal: () => {
+      const c = surface.querySelector('.at-cursor-beat') as HTMLElement | null;
+      if (!c || viewport.hidden) return;
+      const v = viewport.getBoundingClientRect();
+      const r = c.getBoundingClientRect();
+      const m = 48;
+      if (r.top < v.top + m || r.bottom > v.bottom - m) viewport.scrollBy({ top: r.top - v.top - v.height * 0.3, behavior: 'auto' });
+      if (r.left < v.left + m || r.right > v.right - m) viewport.scrollBy({ left: r.left - v.left - v.width * 0.3, behavior: 'auto' });
+    },
+  });
+  window.addEventListener('keydown', nav.onKey);
   const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && openSheet(null);
   window.addEventListener('keydown', onEsc);
 
@@ -715,6 +739,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
     disposed = true;
     piano.clearPlayback();
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', nav.onKey);
     window.removeEventListener('keydown', onEsc);
     api?.destroy();
     api = null;
