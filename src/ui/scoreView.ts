@@ -4,7 +4,7 @@ import { openSplitSheet, undoSplit } from './splitSheet';
 import { openExportSheet } from './exportImages';
 import { createMyVoice } from './myVoice';
 import { createLyricsView } from './lyricsView';
-import { musicXmlText } from '../storage/exportScore';
+import { musicXmlText, playerBytes } from '../storage/exportScore';
 import type { ScoreRecord } from '../library/db';
 import type { ScorePrefs } from '../library/db';
 import { formatSemitones, keyName, transposeFifths, type KeyInfo } from '../player/keys';
@@ -598,7 +598,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
       return;
     }
     title.textContent = rec.title;
-    recData = new Uint8Array(rec.data);
+    recData = playerBytes(rec.data);
     recTitle = rec.title;
     recSubtitle = rec.subtitle;
     document.title = `${rec.title} · OpenPauta`;
@@ -707,7 +707,7 @@ export function renderScore(root: HTMLElement, route: string): () => void {
       }
     });
 
-    a.load(new Uint8Array(rec.data));
+    a.load(recData!);
     syncSheet();
   })().catch((e) => toast(`Could not open score: ${(e as Error).message}`));
 
