@@ -1,0 +1,71 @@
+/* Answer wheel + progress strip. Colours fall back to the paper palette so these work inside or outside .ear-root. */
+.ear-wheel-wrap { --w-ink: var(--ear-ink, #2B2A33); --w-paper: var(--ear-paper, #F4EFE4); --w-on-ink: var(--ear-on-ink, #FFFDF8);
+  display: flex; flex-direction: column; align-items: center; width: 100%; user-select: none; -webkit-user-select: none; }
+.ear-wheel { display: block; width: min(100%, 440px); height: auto; aspect-ratio: 1; overflow: visible; touch-action: manipulation; }
+.ear-wheel .ring, .ear-wheel .pop { transform-box: view-box; transform-origin: 50% 50%; }
+.ear-wheel .wedge { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ear-ease-pop, cubic-bezier(.34,1.56,.64,1)); }
+.ear-wheel .wedge .shape { fill: var(--fill); stroke: var(--w-ink); stroke-width: 1.6; stroke-linejoin: round;
+  filter: drop-shadow(0 2px 0 rgba(43, 42, 51, .16)); transition: fill .2s, opacity .25s; }
+.ear-wheel .wedge .label { fill: var(--dark); font-weight: 650; text-anchor: middle; pointer-events: none; transition: fill .2s, opacity .25s; letter-spacing: .01em; }
+.ear-wheel .wedge:active:not(.locked) { transform: scale(.97); }
+.ear-wheel.locked .wedge { cursor: default; }
+.ear-wheel.locked .wedge:active { transform: none; }
+.ear-wheel .wedge:focus-visible .shape { stroke: var(--ear-coral, #D85A30); stroke-width: 4; }
+.ear-wheel .wedge.state-right .shape, .ear-wheel .wedge.state-missed .shape { fill: #639922; transition-delay: var(--sd, 0s); }
+.ear-wheel .wedge.state-wrong .shape { fill: #D85A30; transition-delay: .38s; }
+.ear-wheel .wedge.state-missed .shape { transition-delay: .55s; stroke-dasharray: 5 3; }
+.ear-wheel .wedge.state-right .label, .ear-wheel .wedge.state-wrong .label, .ear-wheel .wedge.state-missed .label { fill: #FFFDF8; transition-delay: var(--sd, 0s); }
+.ear-wheel .wedge.state-wrong .label { transition-delay: .38s; }
+.ear-wheel .wedge.state-missed .label { transition-delay: .55s; }
+.ear-wheel .wedge.state-dim .shape { opacity: .38; }
+.ear-wheel .wedge.state-dim .label { opacity: .5; }
+.ear-wheel .mark { display: none; pointer-events: none; }
+.ear-wheel .wedge.state-right .mark, .ear-wheel .wedge.state-wrong .mark, .ear-wheel .wedge.state-missed .mark { display: inline; }
+.ear-wheel .mark circle { fill: #FFFDF8; stroke: var(--w-ink); stroke-width: 1.6; }
+.ear-wheel .mark path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ear-wheel .mark .tick { stroke: #3B6D11; }
+.ear-wheel .mark .cross { stroke: #B33A17; }
+.ear-wheel .wedge:not(.state-wrong) .mark .cross, .ear-wheel .wedge.state-wrong .mark .tick { display: none; }
+.ear-wheel .mark { transform-box: fill-box; transform-origin: center; }
+.ear-wheel .ripple { fill: none; stroke: #639922; stroke-width: 3; pointer-events: none; }
+
+/* Centre button. */
+.ear-wheel .center { cursor: pointer; outline: none; }
+.ear-wheel .center .disc { fill: var(--w-ink); stroke: var(--w-paper); stroke-width: 3; transition: transform .12s; transform-box: fill-box; transform-origin: center; }
+.ear-wheel .center:active .disc { transform: scale(.95); }
+.ear-wheel .center .glyph, .ear-wheel .center .glyph * { fill: var(--w-on-ink); }
+.ear-wheel .center .glyph path.arc { fill: none; stroke: var(--w-on-ink); stroke-width: 4.5; stroke-linecap: round; }
+.ear-wheel .center .glyph path.stem { fill: none; stroke: var(--w-on-ink); stroke-width: 3.2; stroke-linejoin: round; }
+.ear-wheel .center .ctext { fill: var(--w-on-ink); font-weight: 650; text-anchor: middle; dominant-baseline: central; font-size: 15px; }
+.ear-wheel .center .halo { fill: none; stroke: var(--w-ink); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.ear-wheel .center:focus-visible .disc { stroke: var(--ear-coral, #D85A30); stroke-width: 5; }
+.ear-wheel .center[data-kind='playing'] .halo { animation: ear-halo 1.1s ease-out infinite; }
+.ear-wheel .center[data-kind='playing'] .glyph { animation: ear-bob 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ear-halo { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes ear-bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+/* Full-name hint under crowded wheels. */
+.ear-wheel-hint { min-height: 34px; margin-top: 2px; padding: 4px 16px; border-radius: 999px; border: 1.5px solid var(--ear-line, #E2D9C6);
+  background: var(--ear-surface, #FFFDF8); font-family: var(--ear-serif, Georgia, serif); font-style: italic; font-size: 17px; color: var(--w-ink);
+  opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s; pointer-events: none; display: flex; align-items: center; }
+.ear-wheel-hint.show { opacity: 1; transform: none; }
+
+/* Progress strip. */
+.ear-strip { width: 100%; --seg-h: 12px; --seg-gap: 4px; --seg-max: 44px; }
+.ear-strip-grid { display: grid; grid-template-columns: repeat(var(--cols, 10), minmax(0, var(--seg-max))); gap: var(--seg-gap); justify-content: center; }
+.ear-strip.dense { --seg-h: 8px; --seg-gap: 3px; --seg-max: 18px; }
+.ear-strip.dots { --seg-h: 8px; --seg-gap: 3px; --seg-max: 12px; }
+.ear-strip .ear-seg { height: var(--seg-h); border-radius: 999px; background: var(--ear-line, #E2D9C6); border: 2px solid transparent; transform-origin: center; transition: background-color .2s, border-color .2s; }
+.ear-strip.dense .ear-seg, .ear-strip.dots .ear-seg { border-width: 1.5px; }
+.ear-strip.dots .ear-seg { border-radius: 50%; height: auto; aspect-ratio: 1; }
+.ear-strip .ear-seg.right { background: #639922; border-color: #639922; }
+.ear-strip .ear-seg.wrong { background: #D85A30; border-color: #D85A30; }
+.ear-strip .ear-seg.current { background: transparent; border-color: var(--ear-ink, #2B2A33); }
+.ear-strip-text { text-align: center; margin-top: 6px; font-size: .9rem; color: var(--ear-muted, #6E695F); min-height: 1.3em; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ear-wheel .wedge, .ear-wheel .wedge .shape, .ear-wheel .wedge .label, .ear-wheel .center .disc, .ear-wheel-hint, .ear-strip .ear-seg { transition: none !important; }
+  .ear-wheel .wedge:active:not(.locked) { transform: none; }
+  .ear-wheel .center[data-kind='playing'] .halo { animation: none; opacity: .35; }
+  .ear-wheel .center[data-kind='playing'] .glyph { animation: none; }
+}
