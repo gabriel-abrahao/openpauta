@@ -19,6 +19,9 @@ function route() {
   window.scrollTo(0, 0);
 }
 
+// Ear trainer development harness (loaded only for #/ear-dev…): modules drop files in src/ear/dev/ to expose test hooks.
+if (location.hash.startsWith('#/ear-dev')) void import('./ear/dev');
+
 // The keyboard lives outside the views, so it stays open when switching screens.
 piano.mount();
 window.addEventListener('hashchange', route);
