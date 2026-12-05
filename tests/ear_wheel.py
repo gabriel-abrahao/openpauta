@@ -53,6 +53,21 @@ def geometry_checks(page, n, vw, tag):
     check(not clipped, f"{tag}: labels outside wedge: {clipped}")
     return g
 
+CENTRE = """() => { const svg = document.querySelector('.ear-wheel'); const d = document.querySelector('.ear-wheel .center .disc').getBoundingClientRect();
+  let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+  for (const s of svg.querySelectorAll('.shape')) { const x = s.getBoundingClientRect(); l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); b = Math.max(b, x.bottom); }
+  const sb = svg.getBoundingClientRect();
+  return { dx: (l + r) / 2 - (d.left + d.right) / 2, dy: (t + b) / 2 - (d.top + d.bottom) / 2, w: r - l, h: b - t, l, t, r, b, sl: sb.left, sr: sb.right, iw: innerWidth, ih: innerHeight }; }"""
+
+def centred_checks(page, tag, ref_w=None):
+    """Donut (union of the wedge shapes) must be centred on the centre button, full size and inside the viewport."""
+    m = page.evaluate(CENTRE)
+    check(abs(m["dx"]) <= 1 and abs(m["dy"]) <= 1, f"{tag}: donut centre off the button by ({m['dx']:.1f}, {m['dy']:.1f}) px")
+    check(m["l"] >= -0.5 and m["t"] >= -0.5 and m["r"] <= m["iw"] + 0.5 and m["b"] <= m["ih"] + 0.5, f"{tag}: wheel bbox outside the viewport {m['l']:.0f},{m['t']:.0f},{m['r']:.0f},{m['b']:.0f}")
+    if ref_w: check(abs(m["w"] - ref_w) <= 1.5, f"{tag}: wheel width {m['w']:.1f} != {ref_w:.1f} (a transform was left behind)")
+    check(page.evaluate("document.getAnimations().filter(a => a.playState === 'running' || a.effect.getComputedTiming().fill === 'forwards' || a.effect.getComputedTiming().fill === 'both').length") == 0, f"{tag}: animation still running/holding a fill")
+    return m
+
 def click_wedge(page, g, i):
     n = g["n"]; am = (i + .5) * 2 * math.pi / n; rm = (168 + 62) / 2 * g["s"]
     page.mouse.click(g["cx"] + rm * math.sin(am), g["cy"] - rm * math.cos(am))
@@ -148,6 +163,17 @@ with sync_playwright() as p:
             if vw == 390 and total in (10, 50):
                 page.screenshot(path=f"{OUT}/strip{total}.png", clip={"x": 0, "y": 0, "width": vw, "height": 70})
             page.evaluate("window.__strip && window.__strip.remove(); window.__strip = null")
+        # regression: repeated swaps (same set = spin only, changed set = spin + re-pop) must keep the donut centred on the button
+        for n in (3, 5, 14):
+            page.evaluate(f"window.__ear.wheel.demo({n})"); page.wait_for_timeout(900)
+            ref = centred_checks(page, f"{vw}x{vh} n={n} fresh")["w"]
+            for k in range(6):
+                same = k % 2 == 0
+                items = f"window.__ear.wheel.mockItems({n})" if same else f"window.__ear.wheel.mockItems({n}).slice().reverse()"
+                page.evaluate(f"{W}.swap({items})"); page.wait_for_timeout(1300)
+                centred_checks(page, f"{vw}x{vh} n={n} swap {k+1} ({'same' if same else 'changed'})", ref)
+            if vw == 360: page.screenshot(path=f"{OUT}/swap6_n{n}.png")
+            page.evaluate(f"{W}.swap(window.__ear.wheel.mockItems({n}))"); page.wait_for_timeout(1300)
         ctx.close()
 
     # reduced motion
@@ -163,6 +189,9 @@ with sync_playwright() as p:
     page.evaluate(f"{W}.swap(window.__ear.wheel.mockItems(4))"); page.wait_for_timeout(100)
     check(page.evaluate("document.getAnimations().length") == 0, "reduced motion after swap: animations")
     check(page.evaluate("document.querySelectorAll('.ear-wheel .wedge').length") == 4, "reduced motion swap is instant")
+    for k in range(6):
+        page.evaluate(f"{W}.swap(window.__ear.wheel.mockItems({3 + k % 2}))"); page.wait_for_timeout(50)
+        centred_checks(page, f"reduced motion swap {k+1}")
     ctx.close()
     b.close()
 

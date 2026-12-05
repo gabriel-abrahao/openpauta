@@ -134,7 +134,10 @@ export function createWheel(host: HTMLElement, opts: WheelOptions): Wheel {
 
   const wrap = document.createElement('div');
   wrap.className = 'ear-wheel-wrap';
-  const root = svg('svg', { class: 'ear-wheel', viewBox: `${-VB} ${-VB} ${VB * 2} ${VB * 2}`, role: 'group', 'aria-label': 'Answers' });
+  const root = svg('svg', { class: 'ear-wheel', viewBox: `0 0 ${VB * 2} ${VB * 2}`, role: 'group', 'aria-label': 'Answers' });
+  // Everything is drawn around (0,0) inside this translated group. The viewBox starts at 0,0 so CSS transform-origin
+  // (0 0 on .ring/.pop) means "the wheel's centre" in every engine; a viewBox starting at -190 made Chrome pivot at (190,190).
+  const stage = svg('g', { class: 'stage', transform: `translate(${VB} ${VB})` });
   const ring = svg('g', { class: 'ring' });
   const centerG = svg('g', { class: 'center', role: 'button', tabindex: 0, 'aria-label': 'Replay', 'data-kind': 'replay' });
   const halo = svg('circle', { class: 'halo', r: R_DISC + 2 });
@@ -142,7 +145,8 @@ export function createWheel(host: HTMLElement, opts: WheelOptions): Wheel {
   const glyph = svg('g', { class: 'glyph' });
   const ctext = svg('text', { class: 'ctext' });
   centerG.append(halo, disc, glyph, ctext);
-  root.append(ring, centerG);
+  stage.append(ring, centerG);
+  root.append(stage);
   const hint = document.createElement('div');
   hint.className = 'ear-wheel-hint';
   hint.setAttribute('aria-hidden', 'true');
@@ -285,15 +289,20 @@ export function createWheel(host: HTMLElement, opts: WheelOptions): Wheel {
     cancelAll();
     const my = ++gen;
     const same = next.length === items.length && next.every((it, i) => it.id === items[i].id);
+    let shrinks: (Animation | null)[] = [];
     const rebuild = () => {
       if (destroyed || my !== gen) return;
-      if (!same) { items = next.slice(); build(); } else resetStates();
+      if (!same) { items = next.slice(); build(); } else {
+        resetStates();
+        // the old wedges stay: drop the held shrink (never leave a fill-mode transform behind) and ease back to full size
+        shrinks.forEach((a, i) => { a?.cancel(); anim(wedges[i].pop, [{ transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' }); });
+      }
       hint.classList.remove('show');
     };
     if (reduced()) { rebuild(); return Promise.resolve(); }
     const spin = anim(ring, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 560, easing: 'cubic-bezier(.55,.05,.35,1)' });
     // shrink the old wedges a little, swap at the quickest point of the spin, re-pop the new ones
-    for (const w of wedges) anim(w.pop, [{ transform: 'scale(1)' }, { transform: 'scale(.9)' }], { duration: 160, fill: 'forwards' });
+    shrinks = wedges.map((w) => anim(w.pop, [{ transform: 'scale(1)' }, { transform: 'scale(.9)' }], { duration: 190, fill: 'forwards' }));
     return new Promise<void>((resolve) => {
       window.setTimeout(() => {
         if (my !== gen) return resolve();

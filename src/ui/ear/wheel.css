@@ -2,7 +2,7 @@
 .ear-wheel-wrap { --w-ink: var(--ear-ink, #2B2A33); --w-paper: var(--ear-paper, #F4EFE4); --w-on-ink: var(--ear-on-ink, #FFFDF8);
   display: flex; flex-direction: column; align-items: center; width: 100%; user-select: none; -webkit-user-select: none; }
 .ear-wheel { display: block; width: min(100%, 440px); height: auto; aspect-ratio: 1; overflow: visible; touch-action: manipulation; }
-.ear-wheel .ring, .ear-wheel .pop { transform-box: view-box; transform-origin: 50% 50%; }
+.ear-wheel .ring, .ear-wheel .pop { transform-box: view-box; transform-origin: 0 0; } /* (0,0) = wheel centre, see the .stage group in wheel.ts */
 .ear-wheel .wedge { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .12s var(--ear-ease-pop, cubic-bezier(.34,1.56,.64,1)); }
 .ear-wheel .wedge .shape { fill: var(--fill); stroke: var(--w-ink); stroke-width: 1.6; stroke-linejoin: round;
   filter: drop-shadow(0 2px 0 rgba(43, 42, 51, .16)); transition: fill .2s, opacity .25s; }
