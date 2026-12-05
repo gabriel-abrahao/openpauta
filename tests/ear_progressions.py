@@ -218,7 +218,7 @@ with sync_playwright() as p:
     check(pg.inner_text(".ear-strip-text") == "1 of 5", "strip text: " + pg.inner_text(".ear-strip-text"))
     check(pg.locator("[data-act=hear-key]").is_visible(), "'Hear the key' button")
     st = pg.evaluate("window.__progSession.audio.stats")
-    check(st["withKey"] >= 1, "first question plays the key first")
+    check(st["withKey"] == 0, "the key cadence is off by default (no extra progression before the exercise)")
     pg.screenshot(path=f"{OUT}/question-360.png")
     n_before = pg.evaluate("window.__progSession.audio.stats.keyPlays")
     pg.click("[data-act=hear-key]"); pg.wait_for_timeout(300)

@@ -17,7 +17,7 @@ export const DEFAULT_PROG_SETTINGS: ProgSettings = {
   chordBeats: 1,
   instrument: 'piano',
   chordPlay: 'block',
-  playKey: true,
+  playKey: false,   // off by default: a cadence before the exercise sounds like a second, 'wrong' progression
   firstGiven: 'auto',
   voiceLeading: 'smooth',
   bassNote: true,

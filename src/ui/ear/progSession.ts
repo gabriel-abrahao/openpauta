@@ -222,8 +222,10 @@ export function startProgSession(host: HTMLElement, opts: ProgSessionOpts): Prog
     if (!q || destroyed) return;
     const my = token;
     wheel.setCenter({ kind: 'playing' });
+    if (withKey) showPrompt('First the key, then the progression');
     try { await audio.play(q, s, withKey); } catch { /* sound unavailable: the wheel still works */ }
     if (destroyed || my !== token) return;
+    if (withKey) showPrompt(idlePrompt());
     wheel.setCenter({ kind: 'replay' });
   }
   function replay() {
