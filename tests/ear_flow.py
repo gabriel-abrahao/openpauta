@@ -83,11 +83,11 @@ with sync_playwright() as p:
     # ---------- home ----------
     home(pg)
     check(pg.inner_text(".ear-title") == "Training", "home title")
-    check(pg.locator(".tr-card").count() == 3, "three section cards")
+    check(pg.locator(".tr-card").count() == 4, "four section cards")
     check(pg.locator(".tr-chip[data-section=intervals]").count() == 7 and pg.locator(".tr-chip[data-section=sheet]").count() == 11, "chips: 6+custom intervals, 10+custom sheet")
-    # one suggested-next marker per GROUP: Intervals 1, Chords 1, Sheet reading 2 (Pitch + Rhythm)
-    nexts = {c: pg.locator(f".tr-card[data-card={c}] .tr-chip.next").count() for c in ("intervals", "chords", "sheet")}
-    check(nexts == {"intervals": 1, "chords": 1, "sheet": 2} and pg.locator(".tr-chip.next").count() == 4, f"one 'next' marker per group on a fresh install: {nexts}")
+    # one suggested-next marker per GROUP: Intervals 1, Chords 1, Sheet reading 2 (Pitch + Rhythm), Progressions 1
+    nexts = {c: pg.locator(f".tr-card[data-card={c}] .tr-chip.next").count() for c in ("intervals", "chords", "sheet", "progressions")}
+    check(nexts == {"intervals": 1, "chords": 1, "sheet": 2, "progressions": 1} and pg.locator(".tr-chip.next").count() == 5, f"one 'next' marker per group on a fresh install: {nexts}")
     pg.screenshot(path=f"{OUT}/home-360.png", full_page=True)
     check(pg.evaluate("document.scrollingElement.scrollWidth <= innerWidth"), "home has no horizontal scroll")
 

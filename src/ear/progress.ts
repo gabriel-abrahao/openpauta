@@ -14,6 +14,8 @@ import type { EarSettings } from './types';
 import { SHEET_CUSTOM_KEY, SHEET_RHYTHM_CUSTOM_KEY, SHEET_SETTINGS_KEY, resetSheetSettingsCache, sanitizeSheetSettings } from '../sheettrainer/settings';
 import { sanitizeCustom } from '../sheettrainer/levels';
 import { sanitizeRhythmCustom } from '../sheettrainer/rhythmLevels';
+import { PROG_CUSTOM_KEY, PROG_SETTINGS_KEY, resetProgSettingsCache, sanitizeProgSettings } from './progressions/settings';
+import { sanitizeCustomConfig as sanitizeProgCustom } from './progressions/levels';
 
 export const PROGRESS_KEY = 'ear:progress';
 export const MAX_SESSIONS = 20;
@@ -164,6 +166,8 @@ export interface EarBackup {
   custom?: Partial<Record<SectionId, string[]>>;
   /** Sheet trainer: its settings ('sheet:settings', incl. the rhythm options) and the two custom chapter configs. Additive field. */
   sheet?: { settings?: unknown; custom?: unknown; rhythmCustom?: unknown };
+  /** Chord progression trainer: its settings ('ear:prog:settings') and custom chapter config ('ear:prog:custom'). Additive field. */
+  progressions?: { settings?: unknown; custom?: unknown };
 }
 
 
@@ -190,7 +194,13 @@ export async function exportEarData(): Promise<EarBackup | undefined> {
     const rc = (await db.kv.get(SHEET_RHYTHM_CUSTOM_KEY))?.value;
     if (rc && typeof rc === 'object') sh.rhythmCustom = sanitizeRhythmCustom(rc);
     if (Object.keys(sh).length) out.sheet = sh;
-    return out.settings || out.progress || out.custom || out.sheet ? out : undefined;
+    const pg: NonNullable<EarBackup['progressions']> = {};
+    const ps = (await db.kv.get(PROG_SETTINGS_KEY))?.value;
+    if (ps && typeof ps === 'object') pg.settings = sanitizeProgSettings(ps);
+    const pc = (await db.kv.get(PROG_CUSTOM_KEY))?.value;
+    if (pc && typeof pc === 'object') pg.custom = sanitizeProgCustom(pc);
+    if (Object.keys(pg).length) out.progressions = pg;
+    return out.settings || out.progress || out.custom || out.sheet || out.progressions ? out : undefined;
   } catch {
     return undefined;
   }
@@ -242,6 +252,12 @@ export function mergeEarData(ear: unknown): Promise<void> {
       await put(SHEET_CUSTOM_KEY, e.sheet.custom && sanitizeCustom(e.sheet.custom));
       await put(SHEET_RHYTHM_CUSTOM_KEY, e.sheet.rhythmCustom && sanitizeRhythmCustom(e.sheet.rhythmCustom));
       resetSheetSettingsCache();
+    }
+    if (e.progressions && typeof e.progressions === 'object') {
+      const put = async (key: string, value: unknown) => { if (value && typeof value === 'object' && !(await db.kv.get(key))) await db.kv.put({ key, value }); };
+      await put(PROG_SETTINGS_KEY, e.progressions.settings && sanitizeProgSettings(e.progressions.settings));
+      await put(PROG_CUSTOM_KEY, e.progressions.custom && sanitizeProgCustom(e.progressions.custom));
+      resetProgSettingsCache();
     }
     if (settingsChanged) await reloadSettings();
   });

@@ -1,0 +1,23 @@
+/* Progression sheet (src/ear/progressions/sheet.ts): notation area + symbols above + numerals below + caption. */
+@import '../ear-sheet.css';
+.prog-sheet { height: calc(var(--ear-area, 156px) + 38px); }
+.prog-syms, .prog-nums { position: absolute; left: 0; right: 0; top: 0; height: var(--ear-area, 156px); pointer-events: none; }
+.prog-sym {
+  position: absolute; transform: translate(-50%, 0); white-space: nowrap; font: 600 14px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #2B2A33; opacity: 0; animation: ear-fade-in 260ms ease-out forwards;
+}
+.prog-num {
+  position: absolute; transform: translate(-50%, 0); white-space: nowrap; font: italic 600 19px/1.1 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  color: #2B2A33; opacity: 0; animation: ear-fade-in 260ms ease-out forwards;
+}
+.prog-sym.still, .prog-num.still { opacity: 1; animation: none; }
+.prog-caption {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 36px; display: flex; align-items: center; justify-content: center;
+  font: italic 400 15px/1.15 Georgia, serif; color: #2B2A33; text-align: center; padding: 0 8px;
+}
+/* Roman numeral pieces: superscript figures, stacked inversion figures. */
+.rn { display: inline-block; white-space: nowrap; }
+.rn .rn-f { font-style: normal; font-size: .58em; vertical-align: baseline; position: relative; top: -.62em; margin-left: .06em; font-weight: 600; }
+.rn .rn-st { display: inline-flex; flex-direction: column; line-height: .88; top: -.34em; }
+.rn .rn-st span { display: block; }
+.rn .rn-of { font-style: normal; font-weight: 400; margin: 0 .03em; }
