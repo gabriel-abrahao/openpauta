@@ -53,7 +53,7 @@ ok('items: unique ids, colorSlot 0..7, sections', new Set(E.ITEMS.map((i) => i.i
 ok('getItem unknown -> undefined', E.getItem('nope') === undefined, '');
 
 // ---- levels
-const counts = { intervals: [3,5,9,11,14,14], chords: [2,4,6,3,6,12] };
+const counts = { intervals: [3,5,9,11,14,14], chords: [2,3,4,6,6,12] };
 for (const sec of ['intervals', 'chords']) {
   const lv = E.levelsFor(sec);
   ok(sec + ': 6 levels with ids', lv.length === 6 && lv.every((l, k) => l.id === sec + '-' + (k + 1)), lv.map((l) => l.id));
@@ -71,7 +71,8 @@ ok('SECTIONS', E.SECTIONS.length === 2 && E.SECTIONS[0].id === 'intervals' && E.
 ok('level contents intervals-1', JSON.stringify(E.getLevel('intervals-1').itemIds) === JSON.stringify(['m3','M3','P8']), E.getLevel('intervals-1').itemIds);
 ok('level contents intervals-2', JSON.stringify(E.getLevel('intervals-2').itemIds) === JSON.stringify(['m3','M3','P4','P5','P8']), '');
 ok('level contents chords-5 (sevenths only)', JSON.stringify(E.getLevel('chords-5').itemIds) === JSON.stringify(['maj7','dom7','min7','m7b5','dim7','mMaj7']), '');
-ok('level contents chords-3', JSON.stringify(E.getLevel('chords-3').itemIds) === JSON.stringify(['maj','min','dim','aug','sus2','sus4']), '');
+ok('level contents chords-4', JSON.stringify(E.getLevel('chords-4').itemIds) === JSON.stringify(['maj','min','dim','aug','sus2','sus4']), '');
+ok('level contents chords-2 (three sevenths)', JSON.stringify(E.getLevel('chords-2').itemIds) === JSON.stringify(['maj7','dom7','min7']), '');
 const cu = E.customLevel('chords', ['dom7', 'maj', 'dim', 'maj']);
 ok('customLevel: sorted, custom flag, CUSTOM_ID', JSON.stringify(cu.itemIds) === JSON.stringify(['maj','dim','dom7']) && cu.custom === true && cu.id === E.CUSTOM_ID && cu.section === 'chords', cu);
 ok('exerciseKey custom', E.exerciseKey(cu) === 'chords:custom:maj,dim,dom7', E.exerciseKey(cu));

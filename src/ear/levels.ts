@@ -25,10 +25,10 @@ const I3 = [...I2, 'm2', 'M2', 'm9', 'M9'];
 const I4 = [...I3, 'm6', 'M6'];
 const I5 = [...I4, 'm7', 'M7', 'TT'];
 const C1 = IV('maj', 'min');
-const C2 = [...C1, 'dim', 'aug'];
-const C3 = [...C2, 'sus2', 'sus4'];
-const C4 = IV('maj7', 'dom7', 'min7');
-const C5 = [...C4, 'm7b5', 'dim7', 'mMaj7'];
+const C2 = IV('maj7', 'dom7', 'min7');
+const C3 = [...C1, 'dim', 'aug'];
+const C4 = [...C3, 'sus2', 'sus4'];
+const C5 = [...C2, 'm7b5', 'dim7', 'mMaj7'];
 
 export const LEVELS: LevelDef[] = [
   L('intervals-1', 'intervals', 'Thirds and octaves', 'Two friendly sounds and the octave.', I1),
@@ -38,9 +38,9 @@ export const LEVELS: LevelDef[] = [
   L('intervals-5', 'intervals', 'Sevenths and the tritone', 'The tense ones, including the devil\'s interval.', I5),
   L('intervals-6', 'intervals', 'All intervals', 'Everything from the minor 2nd to the major 9th.', itemsFor('intervals').map((i) => i.id)),
   L('chords-1', 'chords', 'Major or minor', 'Bright or dark? Start here.', C1),
-  L('chords-2', 'chords', 'Diminished and augmented', 'Add the tense and the dreamy triads.', C2),
-  L('chords-3', 'chords', 'Suspended', 'Chords that hang in the air.', C3),
-  L('chords-4', 'chords', 'Seventh chords', 'Major, dominant and minor sevenths.', C4),
+  L('chords-2', 'chords', 'Seventh chords', 'Major, dominant and minor sevenths.', C2),
+  L('chords-3', 'chords', 'Diminished and augmented', 'Add the tense and the dreamy triads.', C3),
+  L('chords-4', 'chords', 'Suspended', 'Chords that hang in the air.', C4),
   L('chords-5', 'chords', 'More sevenths', 'Half-diminished, diminished and minor-major.', C5),
   L('chords-6', 'chords', 'All chords', 'Every chord quality in one go.', itemsFor('chords').map((i) => i.id)),
 ];

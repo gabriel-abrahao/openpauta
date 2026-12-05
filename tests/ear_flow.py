@@ -138,7 +138,7 @@ with sync_playwright() as p:
     # ---------- options: exercise count 5, then worse / same on chords level 2 ----------
     set_count(pg, 5)
     open_level(pg, "chords", 2)
-    check(pg.locator(".ear-wheel .wedge").count() == 4, "chords level 2: 4 wedges")
+    check(pg.locator(".ear-wheel .wedge").count() == 3, "chords level 2: 3 wedges (seventh chords)")
     check(pg.inner_text(".ear-strip-text") == "1 of 5", "exercise count 5 shortens the session")
     pg.screenshot(path=f"{OUT}/chords-360.png")
     for i in range(5):
