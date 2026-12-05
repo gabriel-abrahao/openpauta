@@ -44,3 +44,9 @@
 .pc-chip .rn .rn-st span { display: block; }
 .pc-chip .rn .rn-of { font-style: normal; font-weight: 400; }
 .pc-chip .ec-short { font-style: normal; font-size: .72rem; }
+
+.pc-compact .eo-opt { min-height: 48px; }
+.pc-compact.eo-row { padding: 6px 0; }
+.pc-len { width: 150px; flex: none; }
+.pc-len .eo-step { width: 48px; height: 48px; min-height: 48px; }
+.eo-sheet .pc-presets .btn { min-height: 48px; }

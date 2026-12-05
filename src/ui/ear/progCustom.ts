@@ -33,7 +33,7 @@ export function openProgCustom(opts: { initial: ProgCustomConfig; onStart(cfg: P
   const decBtn = h('button', { class: 'btn eo-step', type: 'button', 'data-act': 'dec', 'aria-label': 'Fewer chords' }, '−');
   const incBtn = h('button', { class: 'btn eo-step', type: 'button', 'data-act': 'inc', 'aria-label': 'More chords' }, '+');
   const grid = h('div', { class: 'pc-groups' });
-  const presetsEl = h('div', { class: 'ec-presets' });
+  const presetsEl = h('div', { class: 'ec-presets pc-presets' });
 
   const classical = () => labelStyle(cfg.mode === 'both' ? ['major', 'minor'] : [cfg.mode], getProgSettings().minorFlat).classical;
   const valid = () => new Set(idsForMode(cfg.mode));
@@ -86,7 +86,7 @@ export function openProgCustom(opts: { initial: ProgCustomConfig; onStart(cfg: P
     );
   }
   function syncLen() {
-    lenVal.textContent = `${cfg.length} chords`;
+    lenVal.textContent = String(cfg.length);
     decBtn.disabled = cfg.length <= MIN_LEN;
     incBtn.disabled = cfg.length >= MAX_LEN;
   }
@@ -106,8 +106,8 @@ export function openProgCustom(opts: { initial: ProgCustomConfig; onStart(cfg: P
     sheetHandle({ id: 'progCustom', onClose: close }),
     h('div', { class: 'eo-title' }, 'Custom chapter'),
     h('p', { class: 'eo-sub' }, 'Choose the key, the length and the chords to practise.'),
-    h('div', { class: 'eo-row' }, h('div', { class: 'eo-label' }, 'Key'), modeRow),
-    h('div', { class: 'eo-row' }, h('div', { class: 'eo-label' }, 'Chords per progression'), h('div', { class: 'eo-stepper' }, decBtn, lenVal, incBtn)),
+    h('div', { class: 'eo-row pc-compact' }, h('div', { class: 'eo-label' }, 'Key'), modeRow),
+    h('div', { class: 'eo-row inline pc-compact' }, h('div', { class: 'eo-label' }, 'Chords per progression'), h('div', { class: 'eo-stepper pc-len' }, decBtn, lenVal, incBtn)),
     presetsEl,
     grid,
     h('div', { class: 'ec-foot' }, count, msg, start),

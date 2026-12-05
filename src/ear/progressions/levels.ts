@@ -41,7 +41,7 @@ const SPECS: Spec[] = [
   },
   {
     n: 7, title: 'Inversions', blurb: 'The same chords with another note in the bass: I6, IV64, V65 ...', mode: 'major', ids: 'I ii6 IV V I6 IV6 V6 I64 IV64 V65 V43', lengths: [4, 5],
-    idioms: idioms('major', 'I V6 I6 IV', 'I I6 IV V', 'I IV6 V I', 'I6 IV V I', 'I V65 I IV', 'I V43 I6 IV', 'I IV64 I V', 'I I64 V I', 'IV I64 V I', 'I V64 I IV', 'I ii6 V I', 'I6 ii6 V I', 'I IV V6 I', 'I IV I64 V I', 'I IV6 ii6 V I', 'I V43 I6 IV V', 'I IV6 V6 I'),
+    idioms: idioms('major', 'I V6 I6 IV', 'I I6 IV V', 'I IV6 V I', 'I6 IV V I', 'I V65 I IV', 'I V43 I6 IV', 'I IV64 I V', 'I I64 V I', 'IV I64 V I', 'I ii6 V I', 'I6 ii6 V I', 'I IV V6 I', 'I IV I64 V I', 'I IV6 ii6 V I', 'I V43 I6 IV V', 'I IV6 V6 I'),
   },
   {
     n: 8, title: 'Secondary dominants and borrowed chords', blurb: 'V/V, V7/vi and chords borrowed from the minor.', mode: 'major', ids: 'I ii IV V V7 vi V/V V7/V V7/vi V7/ii bVII bVI iv', lengths: [4, 5],
@@ -58,7 +58,7 @@ const SPECS: Spec[] = [
 
 export const PROG_LEVELS: ProgLevel[] = SPECS.map((s) => ({
   id: `progressions-${s.n}`, n: s.n, title: s.title, blurb: s.blurb, mode: s.mode,
-  itemIds: canonicalIds(s.ids.split(' ')), lengths: s.lengths, idioms: s.idioms, key: `progressions:${s.n}`,
+  itemIds: [...new Set(s.ids.split(' '))].filter((id) => getNumeral(id)), lengths: s.lengths, idioms: s.idioms, key: `progressions:${s.n}`,
   firstGivenDefault: !!s.first,
 }));
 

@@ -83,9 +83,9 @@ with sync_playwright() as p:
     # ---------- home ----------
     home(pg)
     check(pg.inner_text(".ear-title") == "Training", "home title")
-    check(pg.locator(".tr-card").count() == 3, "three section cards")
+    check(pg.locator(".tr-card").count() == 4, "four section cards")
     check(pg.locator(".tr-chip[data-section=intervals]").count() == 7 and pg.locator(".tr-chip[data-section=sheet]").count() == 11, "chips: 6+custom intervals, 10+custom sheet")
-    check(pg.locator(".tr-chip.next").count() == 3, "one 'next' marker per card on a fresh install")
+    check(pg.locator(".tr-chip.next").count() == 5, "one next marker per group on a fresh install")
     pg.screenshot(path=f"{OUT}/home-360.png", full_page=True)
     check(pg.evaluate("document.scrollingElement.scrollWidth <= innerWidth"), "home has no horizontal scroll")
 

@@ -46,7 +46,7 @@ export function walkProgression(pool: NumeralDef[], len: number, rng: () => numb
   for (let i = 0; i < len; i++) {
     const last = i === len - 1;
     const prev = out[i - 1];
-    const forced = prev ? (prev.of ? [prev.of] : (FORCE[prev.id] ?? []).filter((x) => ids.has(x))) : [];
+    const forced = prev ? (prev.of ? [prev.of, prev.of + '7'].filter((x) => ids.has(x)) : (FORCE[prev.id] ?? []).filter((x) => ids.has(x))) : [];
     const cands = usable.filter((d) => !(last && (d.of || d.inversion > 0)) && !(i === 0 && d.of));
     const w = cands.map((d) => {
       let x = use(d);
@@ -56,7 +56,7 @@ export function walkProgression(pool: NumeralDef[], len: number, rng: () => numb
         x *= FN_W[prev.fn][d.fn];
         if (d.id === prev.id) x *= 0;
         else if (d.semis === prev.semis && d.degree === prev.degree) x *= 0.8;
-        if (forced.length) x *= forced.includes(d.id) ? 25 : 0.02;
+        if (forced.length) x *= forced.includes(d.id) ? 25 : prev.of ? 0 : 0.02;
         if (d.of && i >= len - 1) x = 0;
       }
       if (last) x *= d.fn === 'T' ? 6 : d.fn === 'D' ? 0.25 : 0.35;
