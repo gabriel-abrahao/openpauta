@@ -1,0 +1,42 @@
+{
+  "_doc": "Test groups for tests/run.py. 'slow' tests (on-device OCR) only run when named explicitly, with --slow, or with --full. 'paths' maps changed files (fnmatch globs) to groups for --changed. Tests are file stems in tests/. Globs like ear_* are allowed.",
+  "groups": {
+    "core":    ["smoke", "sheets"],
+    "score":   ["tempo", "keyboard", "anacrusis", "track_tools"],
+    "piano":   ["piano"],
+    "voice":   ["my_voice", "lyrics"],
+    "library": ["library_collections", "sheets"],
+    "import":  ["mscz", "staves", "split_voices"],
+    "pwa":     ["share_target", "smoke"],
+    "ear":     ["ear_*"],
+    "ocr":     ["ocr_notification", "ocr_lyrics", "ocr_partial", "multi_page"]
+  },
+  "slow": ["multi_page", "ocr_lyrics", "ocr_partial", "ocr_notification", "split_voices", "staves"],
+  "paths": {
+    "src/ear/*": ["ear"],
+    "src/ui/ear/*": ["ear"],
+    "tests/ear_*": ["ear"],
+    "src/omr/*": ["ocr"],
+    "omr-server/*": ["ocr"],
+    "src/importers/omr.ts": ["ocr"],
+    "scripts/prepare-omr-assets.py": ["ocr"],
+    "src/ui/scoreView.ts": ["score", "voice", "piano"],
+    "src/ui/keyNav.ts": ["score"],
+    "src/score/*": ["score", "import"],
+    "src/ui/piano.ts": ["piano"],
+    "src/ui/myVoice.ts": ["voice"],
+    "src/ui/lyricsView.ts": ["voice"],
+    "src/importers/mscz.ts": ["import"],
+    "src/ui/libraryView.ts": ["library"],
+    "src/ui/collections.ts": ["library"],
+    "src/ui/scoreMenu.ts": ["library"],
+    "src/library/*": ["library"],
+    "src/storage/*": ["library"],
+    "src/share/*": ["pwa"],
+    "src/sw.ts": ["pwa"],
+    "vite.config.ts": ["pwa", "core"],
+    "src/ui/sheet.ts": ["core", "library"],
+    "src/style.css": ["core"],
+    "src/*": ["core"]
+  }
+}

@@ -2,8 +2,7 @@
 remove, delete song/collection, zip export + re-import (manifest, de-duplication, plain zip), backup/restore, reload.
 
 Usage: npm run build && npx vite preview --port 4320 &
-       APP_URL=http://localhost:4320/ python3 -I tests/collections.py [screenshot-dir]
-(-I is required: a script named collections.py in the script directory would otherwise shadow the stdlib module.)
+       APP_URL=http://localhost:4320/ python3 -I tests/library_collections.py [screenshot-dir]
 """
 import json
 import os
