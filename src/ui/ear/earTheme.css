@@ -1,0 +1,87 @@
+/* Ear trainer shared look. Everything is scoped to .ear-root so nothing leaks into the rest of the app.
+   Wrap each ear screen in <div class="ear-root">. Palette = the app's paper-and-ink tokens + voice tints. */
+.ear-root {
+  --ear-paper: #F4EFE4;
+  --ear-surface: #FFFDF8;
+  --ear-ink: #2B2A33;
+  --ear-on-ink: #FFFDF8;
+  --ear-muted: #6E695F;
+  --ear-line: #E2D9C6;
+  --ear-line-strong: #CFC4AE;
+  --ear-coral: #D85A30;   --ear-coral-tint: #F5C4B3;   --ear-coral-dark: #712B13;
+  --ear-teal: #1D9E75;    --ear-teal-tint: #9FE1CB;    --ear-teal-dark: #085041;
+  --ear-blue: #378ADD;    --ear-blue-tint: #B5D4F4;    --ear-blue-dark: #0C447C;
+  --ear-amber: #BA7517;   --ear-amber-tint: #FAC775;   --ear-amber-dark: #633806;
+  --ear-purple: #7F77DD;  --ear-purple-tint: #CECBF6;  --ear-purple-dark: #3C3489;
+  --ear-pink: #D4537E;    --ear-pink-tint: #F4C0D1;    --ear-pink-dark: #72243E;
+  --ear-green: #639922;   --ear-green-tint: #C0DD97;   --ear-green-dark: #27500A;
+  --ear-gray: #888780;    --ear-gray-tint: #D3D1C7;    --ear-gray-dark: #444441;
+  --ear-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --ear-ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+  color: var(--ear-ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  box-sizing: border-box;
+}
+.ear-root *, .ear-root *::before, .ear-root *::after { box-sizing: border-box; }
+
+/* Headings: serif italic. */
+.ear-root .ear-title { font-family: var(--ear-serif); font-style: italic; font-weight: 600; font-size: 1.7rem; line-height: 1.15; margin: 0; color: var(--ear-ink); }
+.ear-root .ear-subtitle { font-family: var(--ear-serif); font-style: italic; font-size: 1.15rem; margin: 0; color: var(--ear-ink); }
+.ear-root .ear-muted { color: var(--ear-muted); font-size: .92rem; }
+
+/* Outlined pill button; .primary = solid ink. */
+.ear-root .ear-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 26px; border-radius: 999px;
+  border: 2px solid var(--ear-ink); background: transparent; color: var(--ear-ink);
+  font: inherit; font-size: 17px; font-weight: 600; letter-spacing: .01em; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform .12s var(--ear-ease-pop), background-color .15s, box-shadow .15s;
+}
+.ear-root .ear-btn:hover { background: rgba(43, 42, 51, .06); }
+.ear-root .ear-btn:active { transform: scale(.97); }
+.ear-root .ear-btn.primary { background: var(--ear-ink); color: var(--ear-on-ink); box-shadow: 0 3px 0 rgba(43, 42, 51, .22); }
+.ear-root .ear-btn.primary:hover { background: #3a3944; }
+.ear-root .ear-btn.big { min-height: 56px; font-size: 18px; padding: 0 34px; }
+.ear-root .ear-btn.block { display: flex; width: 100%; }
+.ear-root .ear-btn:disabled, .ear-root .ear-btn[aria-disabled='true'] { opacity: .4; cursor: default; box-shadow: none; transform: none; }
+.ear-root .ear-btn:focus-visible, .ear-root .ear-chip:focus-visible { outline: 3px solid var(--ear-coral); outline-offset: 2px; }
+
+/* Paper card; --tilt gives the slightly-askew paper feel (opt in with .tilt). */
+.ear-root .ear-card {
+  background: var(--ear-surface); border: 1.5px solid var(--ear-line); border-radius: 16px; padding: 16px;
+  box-shadow: 0 2px 0 var(--ear-line), 0 6px 14px rgba(43, 42, 51, .06);
+  transition: transform .2s var(--ear-ease-pop), box-shadow .2s;
+}
+.ear-root .ear-card.tilt:hover, .ear-root .ear-card.tilt:focus-within { transform: rotate(-.6deg); }
+.ear-root .ear-card.tilt:nth-child(even):hover, .ear-root .ear-card.tilt:nth-child(even):focus-within { transform: rotate(.6deg); }
+.ear-root .ear-card.appear { animation: ear-card-in .45s var(--ear-ease-pop) both; }
+@keyframes ear-card-in { from { opacity: 0; transform: translateY(10px) rotate(-.8deg) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* Stars: <span class="ear-stars" data-n="2" role="img" aria-label="2 of 3 stars"><i></i><i></i><i></i></span> (or use
+   three <i class="on|off"> children). Filled = amber, empty = outlined. */
+.ear-root .ear-stars { display: inline-flex; gap: 2px; font-size: 1.25rem; line-height: 1; }
+.ear-root .ear-stars > i { font-style: normal; color: var(--ear-line-strong); }
+.ear-root .ear-stars > i::before { content: '\2606'; }
+.ear-root .ear-stars > i.on, .ear-root .ear-stars[data-n='1'] > i:nth-child(-n+1), .ear-root .ear-stars[data-n='2'] > i:nth-child(-n+2), .ear-root .ear-stars[data-n='3'] > i:nth-child(-n+3) { color: var(--ear-amber); }
+.ear-root .ear-stars > i.on::before, .ear-root .ear-stars[data-n='1'] > i:nth-child(-n+1)::before, .ear-root .ear-stars[data-n='2'] > i:nth-child(-n+2)::before, .ear-root .ear-stars[data-n='3'] > i:nth-child(-n+3)::before { content: '\2605'; }
+.ear-root .ear-stars.lg { font-size: 2rem; gap: 6px; }
+
+/* Toggle chip: <button class="ear-chip" aria-pressed="true">. */
+.ear-root .ear-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1.5px solid var(--ear-line-strong); background: var(--ear-surface); color: var(--ear-ink);
+  font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; touch-action: manipulation;
+  transition: transform .12s var(--ear-ease-pop), background-color .15s, border-color .15s;
+}
+.ear-root .ear-chip:active { transform: scale(.96); }
+.ear-root .ear-chip[aria-pressed='true'], .ear-root .ear-chip.on { background: var(--ear-ink); border-color: var(--ear-ink); color: var(--ear-on-ink); }
+
+.ear-root .ear-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ear-root .ear-btn, .ear-root .ear-chip, .ear-root .ear-card { transition: none; }
+  .ear-root .ear-btn:active, .ear-root .ear-chip:active { transform: none; }
+  .ear-root .ear-card.tilt:hover, .ear-root .ear-card.tilt:focus-within { transform: none; }
+  .ear-root .ear-card.appear { animation: none; }
+}
