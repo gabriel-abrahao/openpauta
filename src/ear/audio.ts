@@ -54,7 +54,7 @@ export function createEarAudio(): EarAudioDebug {
 
   function ensureApi(): Promise<void> {
     if (apiReady) return apiReady;
-    apiReady = new Promise<void>((resolve, reject) => {
+    apiReady = new Promise<void>((resolve) => {
       host = document.createElement('div');
       host.setAttribute('aria-hidden', 'true');
       host.className = 'ear-audio-host';
@@ -100,7 +100,6 @@ export function createEarAudio(): EarAudioDebug {
       });
       a.playerFinished.on(() => finishPlay());
       resolve();
-      void reject;
     });
     return apiReady;
   }
@@ -172,15 +171,14 @@ export function createEarAudio(): EarAudioDebug {
     }
     if (destroyed || token !== playToken) return;
     await new Promise<void>((resolve) => {
-      playDone = resolve;
       const expected = playDurationMs(q, s.tempoBpm);
+      // Safety net: never leave play() pending if alphaTab misses playerFinished.
       const guard = window.setTimeout(() => {
         if (token === playToken) stop();
       }, expected + 3000);
-      const prev = resolve;
       playDone = () => {
         window.clearTimeout(guard);
-        prev();
+        resolve();
       };
       a.tickPosition = 0;
       stats.lastPrepareMs = performance.now() - t0;
