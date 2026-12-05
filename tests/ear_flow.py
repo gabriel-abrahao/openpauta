@@ -85,7 +85,9 @@ with sync_playwright() as p:
     check(pg.inner_text(".ear-title") == "Training", "home title")
     check(pg.locator(".tr-card").count() == 3, "three section cards")
     check(pg.locator(".tr-chip[data-section=intervals]").count() == 7 and pg.locator(".tr-chip[data-section=sheet]").count() == 11, "chips: 6+custom intervals, 10+custom sheet")
-    check(pg.locator(".tr-chip.next").count() == 3, "one 'next' marker per card on a fresh install")
+    # one suggested-next marker per GROUP: Intervals 1, Chords 1, Sheet reading 2 (Pitch + Rhythm)
+    nexts = {c: pg.locator(f".tr-card[data-card={c}] .tr-chip.next").count() for c in ("intervals", "chords", "sheet")}
+    check(nexts == {"intervals": 1, "chords": 1, "sheet": 2} and pg.locator(".tr-chip.next").count() == 4, f"one 'next' marker per group on a fresh install: {nexts}")
     pg.screenshot(path=f"{OUT}/home-360.png", full_page=True)
     check(pg.evaluate("document.scrollingElement.scrollWidth <= innerWidth"), "home has no horizontal scroll")
 
@@ -111,7 +113,15 @@ with sync_playwright() as p:
             check(pg.locator(".ear-wheel .wedge.state-wrong").count() == 1 and pg.locator(".ear-wheel .wedge.state-missed").count() == 1, "wrong: wrong + missed wedge")
             check(pg.locator(".ear-seg.wrong").count() == 1, "strip segment wrong")
         if i < 9: next_(pg)
-        else:
+        if i in (1, 2, 3):
+            # regression: the wheel stays centred on the replay button after consecutive question swaps (same item set = spin only)
+            pg.wait_for_function("window.__earSession.phase()==='asking' && document.getAnimations().length === 0", timeout=8000)
+            m = pg.evaluate("""() => { const d = document.querySelector('.ear-wheel .center .disc').getBoundingClientRect(); let l=1e9,t=1e9,r=-1e9,b=-1e9;
+              for (const s of document.querySelectorAll('.ear-wheel .shape')) { const x = s.getBoundingClientRect(); l=Math.min(l,x.left); t=Math.min(t,x.top); r=Math.max(r,x.right); b=Math.max(b,x.bottom); }
+              return { dx: (l+r)/2-(d.left+d.right)/2, dy: (t+b)/2-(d.top+d.bottom)/2, w: r-l, l, r, b, iw: innerWidth, ih: innerHeight }; }""")
+            check(abs(m["dx"]) <= 1 and abs(m["dy"]) <= 1 and m["w"] > 240 and m["l"] >= 0 and m["r"] <= m["iw"] and m["b"] <= m["ih"], f"question {i+2}: wheel centred on the button {m}")
+            if i == 2: pg.screenshot(path=f"{OUT}/question3-centred-360.png")
+        if i == 9:
             check(pg.inner_text("[data-act=next]") == "See results", "last question: 'See results'")
             next_(pg)
     pg.wait_for_selector(".rs-root"); pg.wait_for_timeout(1500)
