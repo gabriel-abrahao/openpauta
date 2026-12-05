@@ -54,11 +54,11 @@ export function drawRhythm(ex: Exercise, opts: { showNames: boolean }): RhythmLa
 
   // ---- pack bars into systems
   const widths = barEvents.map((idx) => idx.reduce((a, i) => a + slotWidth(ex.events[i].value ?? 'q', ex.events[i].dots ?? 0, !!ex.events[i].tuplet), 0));
-  const TS = 16;
+  const TS = 18;
   const FIXED = 12;
   const systems: { bars: number[]; startX: number; f: number }[] = [];
   let cur: number[] = [];
-  const startXOf = (first: number) => 36 + (first === 0 || bars[first].showMeter ? TS : 0);
+  const startXOf = (first: number) => 50 + (first === 0 || bars[first].showMeter ? TS : 0);
   const fits = (list: number[]) => {
     const fixed = list.reduce((a, b, k) => a + FIXED + (k > 0 && bars[b].showMeter ? TS : 0), 0);
     return fixed + list.reduce((a, b) => a + widths[b], 0) <= RW - 6 - startXOf(list[0]);
@@ -105,13 +105,13 @@ export function drawRhythm(ex: Exercise, opts: { showNames: boolean }): RhythmLa
   systems.forEach((sy, k) => {
     const yl = (d: number) => yOf(k, d);
     for (let i = 0; i < 5; i++) svg.append(mk('line', { class: 'st-line', x1: 4, x2: RW - 4, y1: yl(BOT + 2 * i), y2: yl(BOT + 2 * i) }));
-    svg.append(mk('text', { class: 'st-glyph st-clef', x: 8, y: yl(32), 'font-size': S * 4 }, G.clef));
+    svg.append(mk('text', { class: 'st-glyph st-clef', x: 6, y: yl(32), 'font-size': S * 4 }, G.clef));
     const meterAt = (x: number, b: number) => {
       const nb = String(bars[b].num), db = String(bars[b].den);
-      const put = (s: string, y: number) => s.split('').forEach((c, j) => svg.append(mk('text', { class: 'st-glyph st-ts', x: x + j * 9, y, 'font-size': S * 4 }, digit(+c))));
+      const put = (s: string, y: number) => s.split('').forEach((c, j) => svg.append(mk('text', { class: 'st-glyph st-ts', x: x + 2 + j * 9, y, 'font-size': S * 4 }, digit(+c))));
       put(nb, yl(34)); put(db, yl(30));
     };
-    let x = 36;
+    let x = 50;
     if (sy.bars[0] === 0 || bars[sy.bars[0]].showMeter) { meterAt(x, sy.bars[0]); x += TS; }
     sy.bars.forEach((b, j) => {
       if (j > 0 && bars[b].showMeter) { meterAt(x + 2, b); x += TS; }
@@ -214,7 +214,7 @@ export function drawRhythm(ex: Exercise, opts: { showNames: boolean }): RhythmLa
     const yB = yOf(b.sys, diaOf(ev.notes[0])) + 7;
     const arc = (x1: number, y1: number, x2: number, y2: number) => svg.append(mk('path', { class: 'st-tie', d: `M${x1} ${y1}Q${(x1 + x2) / 2} ${Math.max(y1, y2) + 8} ${x2} ${y2}` }));
     if (a.sys === b.sys) arc(a.x + 2, yA, b.x - 2, yB);
-    else { arc(a.x + 2, yA, sysInfo[a.sys].endX - 2, yA); arc(36, yB, b.x - 2, yB); }
+    else { arc(a.x + 2, yA, sysInfo[a.sys].endX - 2, yA); arc(50, yB, b.x - 2, yB); }
   });
 
   // ---- playhead + annotations
