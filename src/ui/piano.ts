@@ -70,6 +70,10 @@ function audio(): AudioContext {
   return ctx;
 }
 
+/** Plays / stops one piano-like tone (shared with the sheet trainer's keyboard). */
+export const playTone = (midi: number): void => startTone(midi);
+export const releaseTone = (midi: number): void => stopTone(midi);
+
 function startTone(midi: number) {
   stopTone(midi);
   const ac = audio();

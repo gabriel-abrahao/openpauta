@@ -13,7 +13,7 @@
  *   src/ui/ear/*          wheel, session screen, home screen, results, options sheet, custom chooser
  */
 
-export type SectionId = 'intervals' | 'chords';
+export type SectionId = 'intervals' | 'chords' | 'sheet' | 'sheet-rhythm';   // 'sheet' / 'sheet-rhythm': sheet trainer (src/sheettrainer), keys 'sheet:3' / 'sheet-rhythm:3'
 export type InstrumentId = 'piano' | 'guitar';
 
 /** One answer the user can pick: an interval or a chord quality. */
