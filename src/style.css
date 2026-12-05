@@ -480,3 +480,12 @@ html.piano-docked .transport { padding-bottom: 10px; }
 
 /* keyboard shortcut hint in the score settings sheet */
 .kbd-hint { margin-top: 0.5rem; font-size: 0.8rem; }
+
+/* Library header: the ear button joins 🎹 and ⚙; '+ Add files' shrinks to '+' on narrow phones. */
+.topbar .train-btn { display: inline-flex; align-items: center; justify-content: center; }
+.topbar .add-btn { flex: none; }
+@media (max-width: 420px) {
+  .topbar { gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .topbar .add-btn .add-text { display: none; }
+  .topbar .add-btn { width: 40px; padding: 0; font-size: 1.3rem; line-height: 1; }
+}

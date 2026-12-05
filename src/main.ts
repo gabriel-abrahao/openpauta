@@ -15,7 +15,18 @@ function route() {
   cleanup?.();
   cleanup = null;
   const m = location.hash.match(/^#\/score\/(.+)$/);
-  cleanup = m ? renderScore(root, decodeURIComponent(m[1])) : renderLibrary(root);
+  if (/^#\/train(?:[/?]|$)/.test(location.hash)) {
+    // Training area: lazy chunk (sheet/ear code, alphaTab sound and sheet) loaded only when opened.
+    let dead = false;
+    let inner: (() => void) | null = null;
+    void import('./ui/ear/trainingApp').then((mod) => {
+      if (!dead) inner = mod.mountTraining(root);
+    });
+    cleanup = () => {
+      dead = true;
+      inner?.();
+    };
+  } else cleanup = m ? renderScore(root, decodeURIComponent(m[1])) : renderLibrary(root);
   window.scrollTo(0, 0);
 }
 

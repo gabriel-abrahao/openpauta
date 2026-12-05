@@ -21,6 +21,7 @@ import {
 import { fmtDuration, fmtMB, OcrPanel } from './ocrPanel';
 import { runSpeedTest } from './speedTest';
 import { pianoButton } from './piano';
+import { trainingButton } from './earButton';
 import { voiceColor } from './voiceColors';
 import { openScoreMenu } from './scoreMenu';
 import { discardInterruptedJob, getInterruptedJob } from '../omr/background';
@@ -862,8 +863,9 @@ export function renderLibrary(root: HTMLElement): () => void {
         h('span', { class: 'wordmark' }, 'open', h('span', { class: 'wm-pauta' }, 'pauta')),
       ),
       pianoButton(),
+      trainingButton(),
       h('button', { class: 'icon-btn light', 'aria-label': 'Settings', onclick: () => openSettings(true) }, '⚙'),
-      h('button', { class: 'btn primary', onclick: () => fileInput.click() }, '+ Add files'),
+      h('button', { class: 'btn primary add-btn', 'aria-label': 'Add files', title: 'Add files', onclick: () => fileInput.click() }, h('span', { class: 'add-plus' }, '+'), h('span', { class: 'add-text' }, ' Add files')),
     ),
     h('main', { class: 'library' }, jobBanner, banner, h('div', { class: 'lib-tools' }, search, selectBtn), chipRow, listEl),
     selBar,

@@ -6,7 +6,8 @@ import { h } from '../dom';
 import { sheetHandle } from '../sheet';
 
 export interface EarOptionsOpts {
-  section: SectionId;
+  /** 'all' (training home): both the interval and the chord settings are shown. */
+  section: SectionId | 'all';
   onChanged?(s: EarSettings): void;
 }
 
@@ -77,11 +78,10 @@ export async function openEarOptions(opts: EarOptionsOpts): Promise<void> {
       row('Tempo', null, stepper('tempoBpm', 4, 40, 160, `${s.tempoBpm} BPM`, tempoLabel(s.tempoBpm))),
       row('Instrument', null, segmented('instrument', [['piano', 'Piano'], ['guitar', 'Guitar']], 'Instrument')),
       row('Register', 'How high the notes sit', segmented('register', [['low', 'Low'], ['middle', 'Middle'], ['high', 'High']], 'Register')),
-      h('div', { class: 'eo-group' }, opts.section === 'intervals' ? 'Intervals' : 'Chords'),
-      opts.section === 'intervals'
-        ? row('Intervals play as', null, segmented('intervalPlay', [['ascending', 'Ascending'], ['descending', 'Descending'], ['together', 'Together'], ['mixed', 'Mixed']], 'Intervals play as'))
-        : row('Chords play as', null, segmented('chordPlay', [['block', 'Block'], ['arpeggio', 'Arpeggio'], ['both', 'Both']], 'Chords play as')),
-      opts.section === 'chords' ? toggle('inversions', 'Random inversions', 'The answer is still the chord type') : null,
+      h('div', { class: 'eo-group' }, opts.section === 'intervals' ? 'Intervals' : opts.section === 'chords' ? 'Chords' : 'Intervals and chords'),
+      opts.section !== 'chords' ? row('Intervals play as', null, segmented('intervalPlay', [['ascending', 'Ascending'], ['descending', 'Descending'], ['together', 'Together'], ['mixed', 'Mixed']], 'Intervals play as')) : null,
+      opts.section !== 'intervals' ? row('Chords play as', null, segmented('chordPlay', [['block', 'Block'], ['arpeggio', 'Arpeggio'], ['both', 'Both']], 'Chords play as')) : null,
+      opts.section !== 'intervals' ? toggle('inversions', 'Random inversions', 'The answer is still the chord type') : null,
       h('div', { class: 'eo-group' }, 'Practice'),
       row(
         'Same key again',
