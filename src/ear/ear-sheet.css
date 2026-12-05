@@ -1,0 +1,21 @@
+/* Ear trainer sheet (src/ear/sheet.ts). Fixed height: notation area + caption line. */
+.ear-sheet { position: relative; width: 100%; height: calc(var(--ear-area, 150px) + 30px); overflow: hidden; color: #2B2A33; }
+.ear-sheet-surface { position: absolute; left: 0; right: 0; top: 0; height: var(--ear-area, 150px); }
+.ear-sheet-surface .at-surface { overflow: visible !important; }
+.ear-sheet-names { position: absolute; left: 0; right: 0; top: 0; height: var(--ear-area, 150px); pointer-events: none; }
+.ear-sheet-name {
+  position: absolute; transform: translate(-50%, 0); white-space: pre; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.01em; color: #2B2A33; opacity: 0; animation: ear-fade-in 260ms ease-out forwards;
+}
+.ear-sheet-name.still { opacity: 1; animation: none; }
+.ear-sheet-caption {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 28px; display: flex; align-items: center; justify-content: center;
+  font: italic 400 16px/1.2 Georgia, serif; color: #2B2A33; text-align: center; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ear-pop { animation: ear-pop-in 250ms cubic-bezier(.2,.8,.3,1) both; transform-box: fill-box; transform-origin: center; }
+.ear-fade { animation: ear-fade-in 250ms ease-out both; }
+@keyframes ear-pop-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes ear-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ear-pop, .ear-fade, .ear-sheet-name { animation: none !important; opacity: 1 !important; }
+}
