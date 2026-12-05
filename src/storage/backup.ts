@@ -1,6 +1,7 @@
 /** Library backup file (.smplib = zip in the portable layout). Works on every platform. */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { db } from '../library/db';
+import { exportEarData, mergeEarData } from '../ear/progress';
 import { filesFor, fromEntry, parseJson, toJson } from './libraryFormat';
 
 export const BACKUP_EXT = '.smplib';
@@ -8,7 +9,7 @@ export const BACKUP_EXT = '.smplib';
 export async function exportLibrary(): Promise<{ blob: Blob; name: string; count: number }> {
   const records = await db.scores.toArray();
   const collections = await db.collections.toArray();
-  const files: Zippable = { 'library.json': strToU8(JSON.stringify(toJson(records, collections), null, 1)) };
+  const files: Zippable = { 'library.json': strToU8(JSON.stringify(toJson(records, collections, await exportEarData()), null, 1)) };
   for (const r of records) {
     const f = filesFor(r);
     files[f.sourceFile] = [new Uint8Array(await r.source.arrayBuffer()), { level: 0 }];
@@ -64,6 +65,8 @@ export async function importLibrary(file: File): Promise<{ added: number; skippe
       if (more.length) await db.collections.update(c.id, { songIds: [...have.songIds, ...more], updatedAt: Date.now() });
     }
   }
+  // Ear trainer: progress/settings are merged (old backups have no `ear` field: nothing happens).
+  await mergeEarData(lib.ear);
   return { added, skipped, collections };
 }
 

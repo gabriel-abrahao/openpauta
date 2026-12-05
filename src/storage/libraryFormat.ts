@@ -8,6 +8,7 @@
  *   scores/<Title> [abcd1234].original.<ext>    the score before editing (for "Undo")
  */
 import type { Collection, ScoreRecord } from '../library/db';
+import type { EarBackup } from '../ear/progress';
 
 export const LIBRARY_FORMAT = 'sheet-music-player-library';
 
@@ -23,6 +24,8 @@ export interface LibraryJson {
   scores: LibraryEntry[];
   /** Collections (setlists) with their ordered song ids; absent in libraries saved before collections existed. */
   collections?: Collection[];
+  /** Ear trainer settings, progress and custom selections (see src/ear/progress.ts); absent in older libraries. */
+  ear?: EarBackup;
 }
 
 const MUSICXML_EXT = ['.musicxml', '.xml', '.mxl'];
@@ -58,8 +61,8 @@ export function toEntry(r: ScoreRecord): LibraryEntry {
   return { ...meta, ...filesFor(r) };
 }
 
-export function toJson(records: ScoreRecord[], collections: Collection[] = []): LibraryJson {
-  return { format: LIBRARY_FORMAT, version: 1, savedAt: Date.now(), scores: records.map(toEntry), collections };
+export function toJson(records: ScoreRecord[], collections: Collection[] = [], ear?: EarBackup): LibraryJson {
+  return { format: LIBRARY_FORMAT, version: 1, savedAt: Date.now(), scores: records.map(toEntry), collections, ...(ear ? { ear } : {}) };
 }
 
 export function parseJson(text: string): LibraryJson | null {
