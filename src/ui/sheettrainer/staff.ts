@@ -5,6 +5,7 @@
  */
 import { diaOf, type Exercise } from '../../sheettrainer/model';
 import { bottomLineDia, keySigAlters, keySigPositions, noteName } from '../../sheettrainer/pitch';
+import { drawRhythm, type RhythmLayout } from './rhythmStaff';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 12;            // staff space in user units
@@ -37,6 +38,11 @@ export interface StaffView {
   flashWrong(eventIndex: number): void;
   /** Highlight the event being played back (-1 = none). */
   setPlaying(eventIndex: number): void;
+  /** Rhythm staff: move the playhead to a beat (null = hide it). No effect on the pitch staff. */
+  setCursor(beat: number | null): void;
+  /** Rhythm staff: a small caption under a note ('+34', 'miss'); `cls` = 'ok' | 'bad'. */
+  annotate(eventIndex: number, text: string, cls: string): void;
+  clearAnnotations(): void;
   destroy(): void;
 }
 
@@ -47,8 +53,20 @@ export function createStaff(host: HTMLElement): StaffView {
   host.append(box);
   let svg: SVGSVGElement | null = null;
   let evEls: SVGGElement[] = [];
+  let rl: RhythmLayout | null = null;
+  let rex: Exercise | null = null;
 
   function render(ex: Exercise, opts: StaffOptions) {
+    if (ex.rhythm) {
+      rl = drawRhythm(ex, opts);
+      rex = ex;
+      evEls = rl.evEls;
+      svg?.remove();
+      svg = rl.svg;
+      box.append(svg);
+      return;
+    }
+    rl = null; rex = null;
     const b = bottomLineDia(ex.clef);
     const all = ex.events.flatMap((e) => e.notes.map(diaOf));
     const topDia = Math.max(b + 12, Math.max(...all) + 3);
@@ -146,6 +164,24 @@ export function createStaff(host: HTMLElement): StaffView {
         box.classList.add('shake');
       }
     },
+    setCursor(beat) {
+      if (!rl || !rex) return;
+      const c = rl.cursor;
+      if (beat === null) { c.setAttribute('visibility', 'hidden'); return; }
+      const evs = rex.events;
+      let i = evs.findIndex((e) => beat >= e.startBeat - 1e-9 && beat < e.startBeat + e.durationBeats - 1e-9);
+      if (i < 0) i = beat < 0 ? 0 : evs.length - 1;
+      const p = rl.pos[i];
+      const nextX = i + 1 < evs.length && rl.pos[i + 1].sys === p.sys ? rl.pos[i + 1].x : rl.sys[p.sys].endX;
+      const f = Math.min(1, Math.max(0, (beat - evs[i].startBeat) / evs[i].durationBeats));
+      const x = p.x + f * (nextX - p.x);
+      const s = rl.sys[p.sys];
+      c.setAttribute('x1', String(x)); c.setAttribute('x2', String(x));
+      c.setAttribute('y1', String(s.top - 1)); c.setAttribute('y2', String(s.bottom + 1));
+      c.setAttribute('visibility', 'visible');
+    },
+    annotate(i, text, cls) { rl?.annotate(i, text, cls); },
+    clearAnnotations() { rl?.clearAnnotations(); },
     destroy() { box.remove(); },
   };
 }

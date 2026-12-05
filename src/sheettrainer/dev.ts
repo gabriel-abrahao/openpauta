@@ -11,6 +11,13 @@ import { LEVELS, customLevel, DEFAULT_CUSTOM } from './levels';
 import { keyboardRange } from './pitch';
 import * as settings from './settings';
 import { startSheetSession, type SheetSession } from '../ui/sheettrainer/session';
+import { RHYTHM_LEVELS, customRhythmLevel, DEFAULT_RHYTHM_CUSTOM, SHEET_RHYTHM_SECTION, toleranceMs } from './rhythmLevels';
+import { createRhythmJudge } from './rhythmJudge';
+import * as rhythm from './rhythm';
+import { db } from '../library/db';
+import { exportEarData, mergeEarData } from '../ear/progress';
+import { openRhythmCustom, openRhythmOptions } from '../ui/sheettrainer/rhythmOptions';
+import { clickLog } from '../ui/sheettrainer/click';
 import { openSheetCustom } from '../ui/sheettrainer/customSheet';
 import { openSheetOptions } from '../ui/sheettrainer/optionsSheet';
 import { playLog } from '../ui/sheettrainer/playback';
@@ -26,6 +33,9 @@ document.body.append(root);
 
 let session: SheetSession | null = null;
 let seed: number | undefined;
+/** Fake clock for tests: with `on`, sessions read `now` instead of performance.now(). */
+const fake = { on: false, now: 0 };
+const clock = () => (fake.on ? fake.now : performance.now());
 
 function home() {
   session?.destroy();
@@ -52,6 +62,17 @@ function home() {
     wrap.append(b);
   };
   LEVELS.forEach(add);
+  const h2 = Object.assign(document.createElement('h2'), { className: 'ear-title', textContent: SHEET_RHYTHM_SECTION.title });
+  h2.style.marginTop = '14px';
+  wrap.append(h2);
+  RHYTHM_LEVELS.forEach(add);
+  const rc = document.createElement('button');
+  rc.className = 'ear-btn block'; rc.dataset.level = 'sheet-rhythm-custom'; rc.textContent = 'Custom rhythm…';
+  rc.onclick = () => void openRhythmCustom((cfg) => open(customRhythmLevel(cfg)));
+  const ro = document.createElement('button');
+  ro.className = 'ear-btn block'; ro.dataset.act = 'rhythm-options'; ro.textContent = 'Rhythm options…';
+  ro.onclick = () => void openRhythmOptions();
+  wrap.append(rc, ro);
   const c = document.createElement('button');
   c.className = 'ear-btn block'; c.dataset.level = 'sheet-custom'; c.textContent = 'Custom chapter…';
   c.onclick = () => void openSheetCustom((cfg) => open(customLevel(cfg)));
@@ -65,15 +86,18 @@ function home() {
 function open(l: SheetLevel) {
   session?.destroy();
   root.replaceChildren();
-  session = startSheetSession(root, l, { onExit: home, ...(seed !== undefined ? { seed } : {}) });
+  session = startSheetSession(root, l, { onExit: home, clock, ...(seed !== undefined ? { seed } : {}) });
 }
 
 window.__sheet = {
   createGenerator, createJudge, mulberry32, LEVELS, customLevel, DEFAULT_CUSTOM, keyboardRange, settings,
   progress: { saveResult, getSummary, clearProgress },
-  playLog,
+  playLog, clickLog, fake,
+  RHYTHM_LEVELS, customRhythmLevel, DEFAULT_RHYTHM_CUSTOM, createRhythmJudge, rhythm, toleranceMs,
+  backup: { exportEarData, mergeEarData, kvDelete: (k: string) => db.kv.delete(k), kvGet: async (k: string) => (await db.kv.get(k))?.value },
   setSeed: (n?: number) => { seed = n; },
-  home, open: (id: string) => open(LEVELS.find((x) => x.id === id) ?? customLevel(DEFAULT_CUSTOM)),
+  home, open: (id: string) => open(LEVELS.find((x) => x.id === id) ?? RHYTHM_LEVELS.find((x) => x.id === id) ?? (id === 'sheet-rhythm-custom' ? customRhythmLevel(DEFAULT_RHYTHM_CUSTOM) : customLevel(DEFAULT_CUSTOM))),
+  openLevel: open,
   ready: true,
 };
 home();

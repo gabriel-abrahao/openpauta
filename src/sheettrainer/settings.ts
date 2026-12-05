@@ -3,6 +3,8 @@ import { db } from '../library/db';
 import { notifyFolder } from '../ear/settings';
 import type { CustomConfig } from './model';
 import { DEFAULT_CUSTOM, sanitizeCustom } from './levels';
+import { DEFAULT_RHYTHM_CUSTOM, sanitizeRhythmCustom } from './rhythmLevels';
+import type { RhythmCustomConfig } from './model';
 
 export interface SheetSettings {
   exerciseCount: number;     // per chapter, 5..50, default 10
@@ -12,17 +14,30 @@ export interface SheetSettings {
   autoAdvance: boolean;      // move on ~1.2 s after a finished phrase
   vibrate: boolean;          // on wrong keys
   autoPlay: boolean;         // play the sheet after each finished exercise (right or wrong)
+  // ---- rhythm chapters (additive: old records simply get the defaults) ----
+  rhythmBpm: number;         // 40..120, default 66 (the chosen tempo of the fixed rhythm levels; Custom has its own)
+  countIn: boolean;          // one bar of clicks before the take, default true
+  clickTake: boolean;        // metronome click while you play, default true
+  clickPlay: boolean;        // metronome click during PLAY, default false
+  tapOnly: boolean;          // any key counts for pitch, default false
+  strictDuration: boolean;   // also judge how long each note is held, default false
+  showBeatDots: boolean;     // beat dots during the count-in and the take, default true
 }
-export const DEFAULT_SHEET_SETTINGS: SheetSettings = { exerciseCount: 10, checkOn: true, showNoteNames: false, showKeyLabels: false, autoAdvance: false, vibrate: true, autoPlay: true };
+export const DEFAULT_SHEET_SETTINGS: SheetSettings = { exerciseCount: 10, checkOn: true, showNoteNames: false, showKeyLabels: false, autoAdvance: false, vibrate: true, autoPlay: true,
+  rhythmBpm: 66, countIn: true, clickTake: true, clickPlay: false, tapOnly: false, strictDuration: false, showBeatDots: true };
 export const SHEET_SETTINGS_KEY = 'sheet:settings';
 export const SHEET_CUSTOM_KEY = 'sheet:custom';
+export const SHEET_RHYTHM_CUSTOM_KEY = 'sheet-rhythm:custom';
 
 export function sanitizeSheetSettings(raw: unknown): SheetSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const d = DEFAULT_SHEET_SETTINGS;
   const b = (v: unknown, x: boolean) => (typeof v === 'boolean' ? v : x);
   const n = typeof r.exerciseCount === 'number' && Number.isFinite(r.exerciseCount) ? Math.min(50, Math.max(5, Math.round(r.exerciseCount))) : d.exerciseCount;
-  return { exerciseCount: n, checkOn: b(r.checkOn, d.checkOn), showNoteNames: b(r.showNoteNames, d.showNoteNames), showKeyLabels: b(r.showKeyLabels, d.showKeyLabels), autoAdvance: b(r.autoAdvance, d.autoAdvance), vibrate: b(r.vibrate, d.vibrate), autoPlay: b(r.autoPlay, d.autoPlay) };
+  return { exerciseCount: n, checkOn: b(r.checkOn, d.checkOn), showNoteNames: b(r.showNoteNames, d.showNoteNames), showKeyLabels: b(r.showKeyLabels, d.showKeyLabels), autoAdvance: b(r.autoAdvance, d.autoAdvance), vibrate: b(r.vibrate, d.vibrate), autoPlay: b(r.autoPlay, d.autoPlay),
+    rhythmBpm: typeof r.rhythmBpm === 'number' && Number.isFinite(r.rhythmBpm) ? Math.min(120, Math.max(40, Math.round(r.rhythmBpm))) : d.rhythmBpm,
+    countIn: b(r.countIn, d.countIn), clickTake: b(r.clickTake, d.clickTake), clickPlay: b(r.clickPlay, d.clickPlay), tapOnly: b(r.tapOnly, d.tapOnly),
+    strictDuration: b(r.strictDuration, d.strictDuration), showBeatDots: b(r.showBeatDots, d.showBeatDots) };
 }
 
 let cache: SheetSettings | null = null;
@@ -55,3 +70,11 @@ export async function saveCustomConfig(c: CustomConfig): Promise<void> {
 }
 /** Test helper: forget the in-memory copy after the kv rows were changed elsewhere. */
 export function resetSheetSettingsCache(): void { cache = null; }
+
+export async function loadRhythmCustomConfig(): Promise<RhythmCustomConfig> {
+  try { return sanitizeRhythmCustom((await db.kv.get(SHEET_RHYTHM_CUSTOM_KEY))?.value ?? DEFAULT_RHYTHM_CUSTOM); } catch { return { ...DEFAULT_RHYTHM_CUSTOM }; }
+}
+export async function saveRhythmCustomConfig(c: RhythmCustomConfig): Promise<void> {
+  try { await db.kv.put({ key: SHEET_RHYTHM_CUSTOM_KEY, value: sanitizeRhythmCustom(c) }); } catch { /* ignore */ }
+  void notifyFolder();
+}

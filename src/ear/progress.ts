@@ -11,6 +11,9 @@ import { db } from '../library/db';
 import type { Comparison, ExerciseKey, ProgressSummary, SectionId, SessionResult } from './types';
 import { CUSTOM_KEY, CUSTOM_SECTIONS, SETTINGS_KEY, notifyFolder, reloadSettings, sanitizeSettings } from './settings';
 import type { EarSettings } from './types';
+import { SHEET_CUSTOM_KEY, SHEET_RHYTHM_CUSTOM_KEY, SHEET_SETTINGS_KEY, resetSheetSettingsCache, sanitizeSheetSettings } from '../sheettrainer/settings';
+import { sanitizeCustom } from '../sheettrainer/levels';
+import { sanitizeRhythmCustom } from '../sheettrainer/rhythmLevels';
 
 export const PROGRESS_KEY = 'ear:progress';
 export const MAX_SESSIONS = 20;
@@ -159,6 +162,8 @@ export interface EarBackup {
   settings?: EarSettings;
   progress?: Store;
   custom?: Partial<Record<SectionId, string[]>>;
+  /** Sheet trainer: its settings ('sheet:settings', incl. the rhythm options) and the two custom chapter configs. Additive field. */
+  sheet?: { settings?: unknown; custom?: unknown; rhythmCustom?: unknown };
 }
 
 /** Everything the ear trainer stored, or undefined if nothing (so library.json stays clean for non-users). */
@@ -176,7 +181,15 @@ export async function exportEarData(): Promise<EarBackup | undefined> {
       const c = (await db.kv.get(CUSTOM_KEY(sec)))?.value;
       if (Array.isArray(c) && c.every((x) => typeof x === 'string')) (out.custom ??= {})[sec] = c as string[];
     }
-    return out.settings || out.progress || out.custom ? out : undefined;
+    const sh: NonNullable<EarBackup['sheet']> = {};
+    const ss = (await db.kv.get(SHEET_SETTINGS_KEY))?.value;
+    if (ss && typeof ss === 'object') sh.settings = sanitizeSheetSettings(ss);
+    const sc = (await db.kv.get(SHEET_CUSTOM_KEY))?.value;
+    if (sc && typeof sc === 'object') sh.custom = sanitizeCustom(sc);
+    const rc = (await db.kv.get(SHEET_RHYTHM_CUSTOM_KEY))?.value;
+    if (rc && typeof rc === 'object') sh.rhythmCustom = sanitizeRhythmCustom(rc);
+    if (Object.keys(sh).length) out.sheet = sh;
+    return out.settings || out.progress || out.custom || out.sheet ? out : undefined;
   } catch {
     return undefined;
   }
@@ -221,6 +234,13 @@ export function mergeEarData(ear: unknown): Promise<void> {
     for (const sec of CUSTOM_SECTIONS) {
       const c = e.custom?.[sec];
       if (Array.isArray(c) && c.every((x) => typeof x === 'string') && !(await db.kv.get(CUSTOM_KEY(sec)))) await db.kv.put({ key: CUSTOM_KEY(sec), value: c });
+    }
+    if (e.sheet && typeof e.sheet === 'object') {
+      const put = async (key: string, value: unknown) => { if (value && typeof value === 'object' && !(await db.kv.get(key))) await db.kv.put({ key, value }); };
+      await put(SHEET_SETTINGS_KEY, e.sheet.settings && sanitizeSheetSettings(e.sheet.settings));
+      await put(SHEET_CUSTOM_KEY, e.sheet.custom && sanitizeCustom(e.sheet.custom));
+      await put(SHEET_RHYTHM_CUSTOM_KEY, e.sheet.rhythmCustom && sanitizeRhythmCustom(e.sheet.rhythmCustom));
+      resetSheetSettingsCache();
     }
     if (settingsChanged) await reloadSettings();
   });

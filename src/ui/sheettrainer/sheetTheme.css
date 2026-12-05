@@ -7,8 +7,8 @@
 .st-play[aria-pressed='true'] { background: var(--ear-ink); color: var(--ear-on-ink); border-color: var(--ear-ink); }
 .st-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; padding-left: 2px; }
 .st-title-main { font-family: var(--ear-serif); font-style: italic; font-weight: 600; font-size: 1.1rem; }
-.st-title-sub { font-size: .78rem; color: var(--ear-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px 0 10px; border-radius: 999px; border: 1.5px solid var(--ear-line-strong); background: var(--ear-surface); color: var(--ear-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; flex: none; }
+.st-title-sub { font-size: .76rem; line-height: 1.12; color: var(--ear-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.st-check { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 7px 0 9px; border-radius: 999px; border: 1.5px solid var(--ear-line-strong); background: var(--ear-surface); color: var(--ear-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; flex: none; }
 .st-check-pill { width: 34px; height: 20px; border-radius: 999px; background: var(--ear-gray-tint); position: relative; transition: background-color .15s; }
 .st-check-pill::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s var(--ear-ease-pop); }
 .st-check.on { border-color: var(--ear-teal); }
@@ -77,3 +77,38 @@
   .st-staff.shake, .st-card.celebrate, .st-key.hint { animation: none; }
   .st-check-pill, .st-check-pill::after, .st-halo, .st-key { transition: none; }
 }
+
+/* ---- rhythm chapters ---- */
+.st-rcard { max-height: 380px; }
+.st-rhythm { width: 100%; }
+.st-nh.hollow { fill: none; stroke: currentColor; stroke-width: 1.9; }
+.st-ev .st-flag, .st-ev .st-rest, .st-ev .st-dot { fill: currentColor; }
+.st-bar { stroke: var(--ear-ink); stroke-width: 1.1; }
+.st-bar-end { stroke-width: 3; }
+.st-beam { fill: var(--ear-ink); }
+.st-tie { fill: none; stroke: var(--ear-ink); stroke-width: 1.5; stroke-linecap: round; }
+.st-tuplet { fill: none; stroke: var(--ear-ink); stroke-width: 1; }
+.st-tupnum { font: italic 700 11px var(--ear-serif, serif); fill: var(--ear-ink); }
+.st-cursor { stroke: var(--ear-coral); stroke-width: 2; stroke-linecap: round; opacity: .9; }
+.st-ann { font: 600 8.5px system-ui, sans-serif; fill: var(--ear-muted); }
+.st-ann.ok { fill: var(--ear-teal-dark); } .st-ann.bad { fill: var(--ear-coral-dark); }
+.st-restev .st-halo { display: none; }
+.st-beats { display: flex; gap: 10px; justify-content: center; min-height: 14px; }
+.st-beats.off { visibility: hidden; }
+.st-beatdot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ear-line-strong); background: transparent; transition: background-color .08s, transform .08s; }
+.st-beatdot.past { background: var(--ear-gray-tint); }
+.st-beatdot.on { background: var(--ear-amber); border-color: var(--ear-amber); transform: scale(1.25); }
+.st-beatdot.on.accent { background: var(--ear-coral); border-color: var(--ear-coral); }
+.st-beatdot.on[data-kind='take'] { background: var(--ear-teal); border-color: var(--ear-teal); }
+.st-start { flex: 1; max-width: 280px; }
+.st-tappad { width: calc(100% - 24px); margin: 6px 12px; height: 150px; border-radius: 22px; border: 2px solid var(--ear-line-strong); background: var(--ear-surface); color: var(--ear-ink); font-family: var(--ear-serif); font-style: italic; font-size: 2rem; touch-action: manipulation; cursor: pointer; }
+.st-tappad.down { background: var(--ear-blue-tint); }
+.st-tappad[hidden], .st-kb[hidden] { display: none; }
+.st-timing { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; max-width: 320px; }
+.st-tend { font-family: var(--ear-serif); font-style: italic; font-size: 1.05rem; }
+.st-timeline { width: 100%; max-width: 300px; height: auto; margin-top: 2px; }
+.st-tl-band { fill: var(--ear-teal-tint); opacity: .6; }
+.st-tl-mid { stroke: var(--ear-line-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.st-tl-dot.ok { fill: var(--ear-teal); } .st-tl-dot.bad { fill: var(--ear-coral); }
+.st-tl-label { font: 600 8px system-ui, sans-serif; fill: var(--ear-muted); }
+@media (prefers-reduced-motion: reduce) { .st-beatdot { transition: none; } }
