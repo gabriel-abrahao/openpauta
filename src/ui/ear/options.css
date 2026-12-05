@@ -34,3 +34,13 @@
 .ec-msg { color: var(--danger); font-size: .88rem; min-height: 1.2em; margin: 0 0 6px; }
 .ec-start { width: 100%; min-height: 52px; font-size: 1.05rem; }
 @media (max-height: 480px) { .ec-foot { position: static; } }
+
+/* progression custom chooser */
+.pc-groups .eo-group { margin-top: 12px; }
+.pc-chip .ec-name { font-family: var(--serif); font-style: italic; font-size: 1.15rem; }
+.pc-chip .ec-name .rn { white-space: nowrap; display: inline-block; }
+.pc-chip .rn .rn-f { font-style: normal; font-size: .58em; position: relative; top: -.62em; margin-left: .06em; font-weight: 600; }
+.pc-chip .rn .rn-st { display: inline-flex; flex-direction: column; line-height: .88; top: -.34em; }
+.pc-chip .rn .rn-st span { display: block; }
+.pc-chip .rn .rn-of { font-style: normal; font-weight: 400; }
+.pc-chip .ec-short { font-style: normal; font-size: .72rem; }

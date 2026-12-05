@@ -1,0 +1,45 @@
+/* Chord progression session: prompt row, answer slots. Builds on training.css / earTheme.css. */
+.pg-promptrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 12px 0; min-height: 36px; }
+.pg-prompt { margin: 0 !important; flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-keybtn {
+  flex: none; min-height: 36px; padding: 0 12px 0 10px; border-radius: 999px; border: 1.5px solid var(--ear-line-strong); background: var(--ear-surface);
+  color: var(--ear-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; gap: 6px;
+}
+.pg-keybtn::before { content: ''; width: 12px; height: 12px; background: currentColor; clip-path: polygon(0 20%, 45% 20%, 100% 0, 100% 100%, 45% 80%, 0 80%); opacity: .8; }
+.pg-keybtn:active { transform: scale(.96); }
+.pg-keybtn.playing { background: var(--ear-ink); color: var(--ear-on-ink); }
+.pg-keybtn:focus-visible { outline: 3px solid var(--ear-coral); outline-offset: 2px; }
+
+.pg-slots { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 64px)); gap: 6px; justify-content: center; margin: 4px 12px 0; }
+.pg-slot {
+  position: relative; min-height: 50px; border-radius: 12px; border: 2px dashed var(--ear-line-strong); background: transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 2px 3px;
+  font-family: var(--ear-serif); font-style: italic; font-weight: 600; font-size: 1.15rem; line-height: 1.1; color: var(--ear-muted);
+}
+.pg-slot.todo { opacity: .75; }
+.pg-slot.current { border: 2px solid var(--ear-ink); border-style: solid; background: var(--ear-surface); color: var(--ear-ink); box-shadow: 0 2px 0 var(--ear-line); }
+.pg-slot.given { border-style: solid; border-color: var(--ear-line-strong); background: var(--ear-surface); color: var(--ear-ink); }
+.pg-slot.given::after { content: 'given'; position: absolute; bottom: 1px; font: 600 8px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--ear-muted); font-style: normal; }
+.pg-slot.right { border-style: solid; border-color: #639922; background: #E6F0D6; color: #27500A; }
+.pg-slot.wrong { border-style: solid; border-color: #D85A30; background: #FBE3DA; color: #712B13; }
+.pg-slot .pg-mark { position: absolute; top: -8px; right: -5px; width: 18px; height: 18px; border-radius: 50%; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; color: #fff; }
+.pg-slot.right .pg-mark { background: #639922; }
+.pg-slot.wrong .pg-mark { background: #D85A30; }
+.pg-slot .pg-num { display: block; }
+.pg-slot .pg-was { font: 400 .62rem/1 system-ui, sans-serif; font-style: normal; color: #712B13; margin-top: 2px; white-space: nowrap; }
+.pg-slot .pg-was i { font-style: normal; opacity: .7; }
+.pg-slot .pg-was .rn { font-family: var(--ear-serif); font-style: italic; font-weight: 600; font-size: .78rem; }
+.pg-slots[data-count='6'] .pg-slot, .pg-slots[data-count='5'] .pg-slot { font-size: 1.02rem; }
+.pg-slots[data-count='6'] .pg-slot .pg-was { font-size: .55rem; }
+
+.pg-root .es-wheel { padding-top: 12px; }
+.pg-sheetbox { padding: 0 4px; }
+.es-plain .names.sub { font-weight: 500; color: var(--ear-muted); font-size: .9rem; }
+.es-plain .names .rn { font-family: var(--ear-serif); font-style: italic; font-size: 1.15rem; }
+.es-plain .pg-sep { color: var(--ear-muted); }
+.pg-root .rn { display: inline-block; white-space: nowrap; }
+.pg-root .rn .rn-f { font-style: normal; font-size: .58em; vertical-align: baseline; position: relative; top: -.62em; margin-left: .06em; font-weight: 600; }
+.pg-root .rn .rn-st { display: inline-flex; flex-direction: column; line-height: .88; top: -.34em; }
+.pg-root .rn .rn-st span { display: block; }
+.pg-root .rn .rn-of { font-style: normal; font-weight: 400; }
+.rs-root .rn { white-space: nowrap; }

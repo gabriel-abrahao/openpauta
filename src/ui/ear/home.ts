@@ -1,4 +1,4 @@
-/** Training home: three section cards (Intervals, Chords, Sheet reading) with level chips, stars and a 'next' marker. */
+/** Training home: section cards (Intervals, Chords, Progressions, Sheet reading) with level chips, stars and a 'next' marker. */
 import './earTheme.css';
 import './training.css';
 import { CUSTOM_ID, type ExerciseKey, type ProgressSummary, type SectionId } from '../../ear/types';
@@ -9,9 +9,11 @@ import { itemsFor } from '../../ear/theory';
 import { LEVELS as SHEET_LEVELS, SHEET_SECTION, customLevel as sheetCustomLevel } from '../../sheettrainer/levels';
 import { loadCustomConfig, loadRhythmCustomConfig, saveRhythmCustomConfig } from '../../sheettrainer/settings';
 import { RHYTHM_LEVELS, customRhythmLevel } from '../../sheettrainer/rhythmLevels';
-import { earIcon, keysIcon } from '../earIcon';
+import { chordsIcon, earIcon, keysIcon } from '../earIcon';
 import { openCustomChooser } from './customChooser';
 import { openEarOptions } from './optionsSheet';
+import { PROG_LEVELS, customProgLevel } from '../../ear/progressions/levels';
+import { loadProgCustom } from '../../ear/progressions/settings';
 
 /** One row of chips of a card. A card holds one or more groups (Sheet reading: pitch now, rhythm later). */
 export interface GroupSpec {
@@ -60,6 +62,22 @@ function earGroup(section: 'intervals' | 'chords', start: HomeOpts['start']): Gr
   };
 }
 
+function progGroup(start: HomeOpts['start']): GroupSpec {
+  return {
+    section: 'progressions',
+    levels: PROG_LEVELS.map((l) => ({ levelId: String(l.n), label: String(l.n), title: l.title, key: l.key })),
+    async customKey() {
+      const cfg = await loadProgCustom();
+      return cfg.ids.length >= 2 ? customProgLevel(cfg).key : undefined;
+    },
+    openCustom() {
+      void Promise.all([import('./progCustom'), loadProgCustom()]).then(([m, initial]) => {
+        m.openProgCustom({ initial, onStart: () => start('progressions', CUSTOM_ID) });
+      });
+    },
+  };
+}
+
 export function buildCards(o: HomeOpts): CardSpec[] {
   const sheetPitch: GroupSpec = {
     heading: 'Pitch',
@@ -87,6 +105,7 @@ export function buildCards(o: HomeOpts): CardSpec[] {
   return [
     { id: 'intervals', title: SECTIONS[0].title, blurb: SECTIONS[0].blurb, icon: () => earIcon(30), groups: [earGroup('intervals', o.start)] },
     { id: 'chords', title: SECTIONS[1].title, blurb: SECTIONS[1].blurb, icon: () => earIcon(30), groups: [earGroup('chords', o.start)] },
+    { id: 'progressions', title: 'Progressions', blurb: 'Name each chord by its function: I, IV, V, vi ...', icon: () => chordsIcon(30), groups: [progGroup(o.start)] },
     {
       id: 'sheet', title: SHEET_SECTION.title, blurb: SHEET_SECTION.blurb, icon: () => keysIcon(30),
       // RHYTHM PLUGS IN HERE: once the rhythm chapters exist, add a second group, e.g.
