@@ -1,0 +1,36 @@
+/* Ear trainer: options sheet and custom-chapter chooser. Paper-and-ink, built on the app's .sheet / .btn / .switch. */
+.eo-scrim { z-index: 90; }
+.eo-sheet { z-index: 91; }
+.eo-title { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.35rem; margin: 2px 0 2px; }
+.eo-sub { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+.eo-group { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 2px; }
+.eo-row { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.eo-row:last-of-type { border-bottom: 0; }
+.eo-row.inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.eo-label { font-weight: 600; }
+.eo-help { font-size: .8rem; color: var(--muted); font-weight: 400; display: block; }
+.eo-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.eo-opt { min-height: 48px; flex: 1 1 0; min-width: 72px; padding: 0 12px; white-space: nowrap; }
+.eo-opt[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.eo-stepper { display: flex; align-items: center; gap: 10px; }
+.eo-step { width: 48px; height: 48px; min-height: 48px; padding: 0; font-size: 1.4rem; line-height: 1; flex: none; }
+.eo-val { flex: 1; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 1.1rem; }
+.eo-val small { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.eo-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.eo-toggle .switch { width: 28px; height: 28px; flex: none; }
+.eo-reset { margin: 12px auto 0; display: block; min-height: 48px; padding: 0 16px; }
+
+/* custom chooser */
+.ec-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.ec-presets .btn { min-height: 48px; font-size: .9rem; padding: 0 14px; }
+.ec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ec-chip { min-height: 56px; height: auto; padding: 6px 10px; flex-direction: column; gap: 0; border-width: 1.4px; border-color: var(--line-strong); text-align: center; line-height: 1.2; }
+.ec-chip .ec-name { font-weight: 600; font-size: .92rem; }
+.ec-chip .ec-short { font-family: var(--serif); font-style: italic; font-size: .82rem; color: var(--muted); font-weight: 400; }
+.ec-chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.ec-chip[aria-pressed=true] .ec-short { color: var(--on-ink); opacity: .8; }
+.ec-foot { position: sticky; bottom: -18px; background: var(--paper); padding: 12px 0 4px; margin-top: 12px; border-top: 1px solid var(--line); }
+.ec-count { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
+.ec-msg { color: var(--danger); font-size: .88rem; min-height: 1.2em; margin: 0 0 6px; }
+.ec-start { width: 100%; min-height: 52px; font-size: 1.05rem; }
+@media (max-height: 480px) { .ec-foot { position: static; } }

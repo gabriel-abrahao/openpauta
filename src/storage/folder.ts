@@ -6,6 +6,7 @@
  */
 import { db, type Collection, type ScoreRecord } from '../library/db';
 import { type FsDirHandle, folderPickerSupported, pickFolder, readFile, removeFile, writeFile } from './fsAccess';
+import { earIsEmpty, exportEarData, mergeEarData } from '../ear/progress';
 import { filesFor, fromEntry, parseJson, toJson } from './libraryFormat';
 
 const KEY = 'storageFolder';
@@ -116,7 +117,9 @@ export function syncFolder(): Promise<SyncResult> {
       if (f.originalFile && r.originalData && !(await readFile(dir, f.originalFile))) await writeFile(dir, f.originalFile, r.originalData);
     }
     if (restored) await restoreCollections(lib?.collections ?? []);
-    await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
+    // Ear trainer data from the folder, only into a browser that has none yet (a deliberate local reset must not come back).
+    if (lib?.ear && (await earIsEmpty())) await mergeEarData(lib.ear);
+    await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray(), await exportEarData()), null, 1));
     return { restored, written };
   })().finally(() => {
     syncing = null;
@@ -146,7 +149,7 @@ export async function removeFromFolder(r: ScoreRecord): Promise<void> {
   await removeFile(dir, f.sourceFile);
   if (f.dataFile) await removeFile(dir, f.dataFile);
   if (f.originalFile) await removeFile(dir, f.originalFile);
-  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
+  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray(), await exportEarData()), null, 1));
 }
 
 /**
@@ -161,7 +164,7 @@ export async function rewriteScoreFiles(before: ScoreRecord, after: ScoreRecord)
   for (const p of [old.dataFile, old.originalFile]) if (p && p !== now.dataFile && p !== now.originalFile) await removeFile(dir, p);
   if (now.dataFile) await writeFile(dir, now.dataFile, after.data);
   if (now.originalFile && after.originalData) await writeFile(dir, now.originalFile, after.originalData);
-  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray()), null, 1));
+  await writeFile(dir, 'library.json', JSON.stringify(toJson(await db.scores.toArray(), await db.collections.toArray(), await exportEarData()), null, 1));
 }
 
 let pendingWrite: number | undefined;
