@@ -21,6 +21,7 @@ import { createKeyboard, type KeyboardView } from './keyboard';
 import { createStaff, type EventState, type StaffView } from './staff';
 import { openSheetOptions } from './optionsSheet';
 import { playExercise, type Playback } from './playback';
+import { startRhythmSession } from './rhythmSession';
 
 export interface SheetSessionOpts {
   onExit(): void;
@@ -42,7 +43,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const exName = (ex: Exercise, i: number) => ex.events[i].notes.map((n) => noteName(n)).join('+');
 
-export function startSheetSession(host: HTMLElement, level: SheetLevel, opts: SheetSessionOpts): SheetSession {
+export function startSheetSession(host: HTMLElement, level: SheetLevel, opts: SheetSessionOpts & { clock?: () => number }): SheetSession {
+  if (level.rhythm) return startRhythmSession(host, level, opts);
   host.replaceChildren();
   const root = el('div', 'ear-root st-root');
   host.append(root);

@@ -2,6 +2,7 @@
 import type { SpelledNote } from '../ear/types';
 import type { Alter, Clef, Exercise, ExerciseEvent, SheetLevel } from './model';
 import { keySigAlters, needsLedger, spell, STEPS } from './pitch';
+import { createRhythmGenerator } from './rhythmGenerator';
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -21,6 +22,7 @@ const signature = (e: Exercise) => `${e.clef}|${e.keySig ?? 0}|${e.events.map((e
 
 export function createGenerator(level: SheetLevel, opts: GeneratorOptions = {}): SheetGenerator {
   const rng = opts.rng ?? mulberry32(opts.seed ?? Math.floor(Math.random() * 2 ** 31));
+  if (level.rhythm) return createRhythmGenerator(level, rng);
   const spec = level.spec;
   const int = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
   const pick = <T>(a: readonly T[]): T => a[Math.floor(rng() * a.length)];

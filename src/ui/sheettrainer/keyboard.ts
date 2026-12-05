@@ -18,6 +18,8 @@ export interface KeyboardView {
   onDown: ((midi: number, t: number) => void) | null;
   onUp: ((midi: number, t: number) => void) | null;
   muted: boolean;
+  /** Time source for the press time stamps (default performance.now; tests inject a fake). */
+  clock: () => number;
   destroy(): void;
 }
 
@@ -42,7 +44,7 @@ export function createKeyboard(host: HTMLElement): KeyboardView {
   let focus: number | undefined;
 
   const view: KeyboardView = {
-    el: wrap, onDown: null, onUp: null, muted: false,
+    el: wrap, onDown: null, onUp: null, muted: false, clock: () => performance.now(),
     setRange(r, f) { range = r; focus = f; build(); },
     setLabels(all) { labelsAll = all; build(); },
     mark(midi, cls, ms) {
@@ -65,7 +67,7 @@ export function createKeyboard(host: HTMLElement): KeyboardView {
     down.set(pid, midi);
     keys.get(midi)?.classList.add('down');
     if (!view.muted) playTone(midi);
-    view.onDown?.(midi, performance.now());
+    view.onDown?.(midi, view.clock());
   }
   function release(pid: number) {
     const midi = down.get(pid);
@@ -73,7 +75,7 @@ export function createKeyboard(host: HTMLElement): KeyboardView {
     down.delete(pid);
     if (![...down.values()].includes(midi)) keys.get(midi)?.classList.remove('down');
     window.setTimeout(() => { if (![...down.values()].includes(midi)) releaseTone(midi); }, 120);
-    view.onUp?.(midi, performance.now());
+    view.onUp?.(midi, view.clock());
   }
 
   function build() {
