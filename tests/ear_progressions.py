@@ -284,6 +284,95 @@ with sync_playwright() as p:
     pg.screenshot(path=f"{OUT}/level8-360.png")
     leave(pg)
 
+    # ---- one sound per question, the right one (real alphaTab engine events, see ProgAudio.log / stats)
+    SH = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    tok = lambda m: f"{SH[m % 12]}{m // 12 - 1}"
+    grp = lambda c: "(" + " ".join(tok(x) for x in [c["bass"]] + [n["midi"] for n in c["notes"]]) + ")"
+
+    def put_settings(vals):
+        pg.goto(BASE + "#/train?seed=3"); pg.wait_for_selector(".tr-chip[data-level='1']")
+        pg.evaluate("""(v) => new Promise((res) => { const r = indexedDB.open('sheet-music-player'); r.onsuccess = () => {
+            const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ key: 'ear:prog:settings', value: v }); t.oncomplete = () => res(1) } })""", vals)
+        pg.reload(); pg.wait_for_selector(".tr-chip[data-level='1']"); pg.wait_for_timeout(300)
+
+    def eng():
+        return pg.evaluate("({ stats: window.__progSession.audio.stats, log: window.__progSession.audio.log })")
+    plays_of = lambda log: [e for e in log if e["ev"] == "play()"]
+
+    def tex_ok(want, q, with_key, piano):
+        seq = (q["cadence"] if with_key else []) + q["chords"]
+        if want.count("(") != len(seq): return False
+        if not piano: return True
+        i = -1
+        for c in seq:
+            i = want.find(grp(c), i + 1)
+            if i < 0: return False
+        return True
+
+    def drive(n, quick, label, with_key_setting, piano, auto=False):
+        qs = []
+        for i in range(n):
+            ready(pg)
+            q = pg.evaluate("window.__progSession.question()"); qs.append(q)
+            if not quick: pg.wait_for_function("window.__progSession.audio.stats.starts >= %d" % (i + 1), timeout=15000)
+            do_question(pg, "r" * 10)
+            if i < n - 1:
+                if auto:
+                    pg.wait_for_function("(id) => window.__progSession.phase() === 'asking' && window.__progSession.question().ids.join() + window.__progSession.question().keyName !== id", arg=",".join(q["ids"]) + q["keyName"], timeout=8000)
+                else: pg.click("[data-act=next]")
+        pg.wait_for_timeout(1800)
+        e = eng(); ps = plays_of(e["log"]); st = e["stats"]
+        check(len(ps) == n, f"{label}: exactly one engine play() per question ({len(ps)} for {n})")
+        check(st["starts"] == n and sum(1 for x in e["log"] if x["ev"] == "state:playing") == n, f"{label}: exactly {n} real play starts ({st['starts']}), none extra")
+        check(st["stale"] == 0 and st["cancelled"] == 0 and not any("STALE" in x["ev"] for x in e["log"]), f"{label}: no stale or cancelled start ({st['stale']}/{st['cancelled']})")
+        check(all(x["want"] == x["tex"] for x in ps), f"{label}: the engine held the planned score at every play start")
+        bad = [i for i, (x, q) in enumerate(zip(ps, qs)) if not tex_ok(x["want"], q, with_key_setting and q["keyChanged"], piano)]
+        check(not bad, f"{label}: every playback is the displayed question's chords (key cadence only when the key changed and the option is on); wrong: {bad}")
+        if with_key_setting: check(any(q["keyChanged"] for q in qs), f"{label}: the run had key changes")
+        return qs
+
+    for (pk, inst, n, quick, auto) in [(True, "piano", 6, False, False), (True, "piano", 6, True, False), (False, "piano", 4, False, False),
+                                       (True, "guitar", 4, False, False), (False, "guitar", 4, True, False), (True, "piano", 4, False, True)]:
+        put_settings({"exerciseCount": 10, "playKey": pk, "instrument": inst, "autoAdvance": auto, "vibrate": False})
+        open_level(pg, 2)
+        drive(n, quick, f"audio {'key-first' if pk else 'no-key'} {inst}{' quick-Next' if quick else ''}{' auto-advance' if auto else ''}", pk, inst == "piano", auto)
+        leave(pg)
+    # leave and re-enter: a fresh audio instance, one hidden host, still one sound per question
+    open_level(pg, 2)
+    check(pg.locator(".prog-audio-host").count() == 1, "re-entering the trainer: a single hidden audio host")
+    drive(3, False, "audio after re-entering", True, True, True)
+
+    # quick interleavings of replay / 'Hear the key' / Next on the same question: only the last request is heard, once
+    put_settings({"exerciseCount": 20, "playKey": True, "vibrate": False})
+    open_level(pg, 2); ready(pg)
+    BURST = """async (seq) => { const c = () => document.querySelector('.ear-wheel .center').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const k = () => document.querySelector('[data-act=hear-key]').click(); const w = (ms) => new Promise(r => setTimeout(r, ms));
+      for (const ch of seq) { (ch === 'c' ? c : k)(); await w(15) } }"""
+    pg.wait_for_function("window.__progSession.audio.stats.starts >= 1", timeout=15000); pg.wait_for_timeout(300)
+    for seq in ("cc", "ckc", "kck", "ccck", "kkk"):
+        pg.wait_for_function("!document.querySelector('.ear-wheel.locked')")
+        e0 = eng(); q = pg.evaluate("window.__progSession.question()")
+        pg.evaluate(BURST, seq); pg.wait_for_timeout(2200)
+        e1 = eng(); d = lambda k: e1["stats"][k] - e0["stats"][k]
+        ps = plays_of(e1["log"])[len(plays_of(e0["log"])):]
+        want_key = seq[-1] == "k"
+        check(len(ps) == 1 and d("starts") == 1, f"burst '{seq}': one playback ({len(ps)} play(), {d('starts')} start)")
+        check(d("stale") == 0 and d("cancelled") == 0, f"burst '{seq}': nothing stale or cancelled started")
+        check(len(ps) == 1 and ps[0]["want"].count("(") == (len(q["cadence"]) if want_key else len(q["chords"])), f"burst '{seq}': the last request won ({'key cadence' if want_key else 'progression'})")
+    # Next, then a replay / hear-key tap while the next question's wheel is still turning: ignored, one start
+    do_question(pg, "r" * 10)
+    for tap in ("c", "k", "ck"):
+        e0 = eng()
+        pg.evaluate("""(t) => { document.querySelector('[data-act=next]').click(); for (const ch of t) (ch === 'c' ? document.querySelector('.ear-wheel .center').dispatchEvent(new MouseEvent('click', { bubbles: true })) : document.querySelector('[data-act=hear-key]').click()) }""", tap)
+        pg.wait_for_function("window.__progSession.phase()==='asking' && !document.querySelector('.ear-wheel.locked')", timeout=8000)
+        q = pg.evaluate("window.__progSession.question()"); pg.wait_for_timeout(2000)
+        e1 = eng(); ps = plays_of(e1["log"])[len(plays_of(e0["log"])):]
+        check(len(ps) == 1 and e1["stats"]["starts"] - e0["stats"]["starts"] == 1, f"Next + '{tap}' tap during the wheel turn: one playback ({len(ps)})")
+        check(len(ps) == 1 and tex_ok(ps[0]["want"], q, q["keyChanged"], True), f"Next + '{tap}' tap: it is the new question (with the key cadence if its key changed)")
+        do_question(pg, "r" * 10)
+    leave(pg)
+    put_settings({})
+
     # ---- options
     open_level(pg, 2); ready(pg)
     pg.click("[data-act=options]"); pg.wait_for_selector(".eo-sheet")

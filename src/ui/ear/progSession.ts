@@ -75,6 +75,8 @@ export function startProgSession(host: HTMLElement, opts: ProgSessionOpts): Prog
   let slots: SlotState[] = [];
   let cur = 0;
   let busy = false;
+  /** True from the moment a question is set until its first sound has been requested (a replay/hear-key tap then would double it). */
+  let intro = false;
 
   const nameOf = (id: string) => numeralLabelFor(id, level, s.minorFlat);
   const audio: ProgAudio = (window.__progAudio ?? createProgAudio)();
@@ -225,13 +227,12 @@ export function startProgSession(host: HTMLElement, opts: ProgSessionOpts): Prog
     wheel.setCenter({ kind: 'replay' });
   }
   function replay() {
-    if (phase === 'loading' || phase === 'results') return;
+    if (phase === 'loading' || phase === 'results' || intro) return;
     audio.stop();
     void playCurrent(false);
   }
   async function hearKey() {
-    if (!q || phase === 'loading' || phase === 'results' || destroyed) return;
-    audio.stop();
+    if (!q || phase === 'loading' || phase === 'results' || destroyed || intro) return;
     const my = token;
     keyBtn.classList.add('playing');
     wheel.setCenter({ kind: 'playing' });
@@ -278,6 +279,7 @@ export function startProgSession(host: HTMLElement, opts: ProgSessionOpts): Prog
     asked++;
     phase = 'asking';
     busy = true;
+    intro = true;
     picks.length = 0;
     const given = firstGiven() && q.ids.length > 1;
     slots = q.ids.map((_, i) => (given && i === 0 ? 'given' : 'todo'));
@@ -297,6 +299,7 @@ export function startProgSession(host: HTMLElement, opts: ProgSessionOpts): Prog
     busy = false;
     wheel.lock(false);
     const withKey = s.playKey && q.keyChanged;
+    intro = false;
     await playCurrent(withKey);
   }
 

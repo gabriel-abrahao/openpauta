@@ -82,6 +82,26 @@ with sync_playwright() as p:
     check(r["out"][1][1] < 60, f"replay prepare latency {r['out'][1][1]:.1f} ms (same score is reused, no re-render)")
     check(r["restart"] < 2300, f"restart while playing finished ({r['restart']:.0f} ms)")
 
+    # one sound per request, the right one (real engine events in au.log): sequential plays, then rapid-fire requests
+    r = pg.evaluate("""async () => { const A = window.__ear.audio; const s = { instrument: 'piano', tempoBpm: 240 };
+      const a3 = A.createEarAudio(); await a3.preload('piano');
+      const qs = ['m3up', 'cBlock', 'ninthDown', 'm3up'].map((k) => A.sampleQuestion(k));
+      for (const q of qs) await a3.play(q, s);                                    // 4 sequential plays -> 4 starts
+      const seqStarts = a3.stats.starts, seqPlays = a3.log.filter((e) => e.ev === 'play()').length;
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const b0 = a3.log.filter((e) => e.ev === 'play()').length, s0 = a3.stats.starts;
+      a3.play(qs[0], s); a3.play(qs[1], s); const last = a3.play(qs[2], s);       // same tick: only the last is ever started
+      await last; await w(300);
+      const burstPlays = a3.log.filter((e) => e.ev === 'play()').length - b0, burstStarts = a3.stats.starts - s0;
+      const b1 = a3.log.filter((e) => e.ev === 'play()').length;
+      a3.play(qs[0], s); await w(40); a3.play(qs[1], s); await w(40); a3.stop(); a3.play(qs[3], s); await w(1500); a3.stop(); await w(300);
+      const out = { seqStarts, seqPlays, burstPlays, burstStarts, stale: a3.stats.stale, mism: a3.log.filter((e) => e.ev === 'play()' && e.want !== e.tex).length,
+                    interleaved: a3.log.filter((e) => e.ev === 'play()').length - b1, cancelledOk: a3.stats.cancelled >= 0, stalePost: a3.stats.stale };
+      a3.destroy(); return out }""")
+    check(r["seqPlays"] == 4 and r["seqStarts"] == 4, f"4 sequential plays -> 4 engine play() and 4 real starts ({r['seqPlays']}/{r['seqStarts']})")
+    check(r["burstPlays"] == 1 and r["burstStarts"] == 1, f"3 play() requests in one tick -> exactly one engine start ({r['burstPlays']}/{r['burstStarts']})")
+    check(r["stale"] == 0 and r["mism"] == 0, f"no stale start, the engine always held the planned score (stale {r['stale']}, mismatches {r['mism']})")
+
     # first play right after creation, without preload (AudioContext starts from the gesture)
     r = pg.evaluate("""async () => { const a2 = window.__ear.audio.createEarAudio(); const q = window.__ear.audio.sampleQuestion('m3up');
       const t0 = performance.now(); const pr = a2.play(q, { instrument: 'guitar', tempoBpm: 160 }); await pr;

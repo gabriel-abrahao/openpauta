@@ -133,6 +133,8 @@ export function startEarSession(host: HTMLElement, opts: EarSessionOpts): EarSes
   }
 
   // ---- audio
+  // True from the moment a question is set until its first sound has been requested (a replay tap then would double it).
+  let intro = false;
   async function playCurrent() {
     if (!q || destroyed) return;
     const my = token;
@@ -142,8 +144,7 @@ export function startEarSession(host: HTMLElement, opts: EarSessionOpts): EarSes
     wheel.setCenter({ kind: 'replay' });
   }
   function replay() {
-    if (phase === 'loading' || phase === 'results') return;
-    audio.stop();
+    if (phase === 'loading' || phase === 'results' || intro) return;
     void playCurrent();
   }
 
@@ -174,6 +175,7 @@ export function startEarSession(host: HTMLElement, opts: EarSessionOpts): EarSes
     q = gen!.next();
     asked = q.index + 1;
     phase = 'asking';
+    intro = true;
     strip.set(q.index, 'current');
     wheel.lock(true);
     foot.classList.add('wait');
@@ -182,6 +184,7 @@ export function startEarSession(host: HTMLElement, opts: EarSessionOpts): EarSes
     if (first) await wheel.enter(); else await wheel.swap(itemsOf());
     if (destroyed || my !== token) return;
     wheel.lock(false);
+    intro = false;
     await playCurrent();
   }
 
