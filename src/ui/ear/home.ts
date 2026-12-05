@@ -7,7 +7,8 @@ import { getAllSummaries, suggestNext } from '../../ear/progress';
 import { loadCustomSelection } from '../../ear/settings';
 import { itemsFor } from '../../ear/theory';
 import { LEVELS as SHEET_LEVELS, SHEET_SECTION, customLevel as sheetCustomLevel } from '../../sheettrainer/levels';
-import { loadCustomConfig } from '../../sheettrainer/settings';
+import { loadCustomConfig, loadRhythmCustomConfig, saveRhythmCustomConfig } from '../../sheettrainer/settings';
+import { RHYTHM_LEVELS, customRhythmLevel } from '../../sheettrainer/rhythmLevels';
 import { earIcon, keysIcon } from '../earIcon';
 import { openCustomChooser } from './customChooser';
 import { openEarOptions } from './optionsSheet';
@@ -61,6 +62,7 @@ function earGroup(section: 'intervals' | 'chords', start: HomeOpts['start']): Gr
 
 export function buildCards(o: HomeOpts): CardSpec[] {
   const sheetPitch: GroupSpec = {
+    heading: 'Pitch',
     section: 'sheet',
     levels: SHEET_LEVELS.map((l) => ({ levelId: String(l.n), label: String(l.n), title: l.title, key: l.key })),
     async customKey() { return sheetCustomLevel(await loadCustomConfig()).key; },
@@ -68,6 +70,17 @@ export function buildCards(o: HomeOpts): CardSpec[] {
       void import('../sheettrainer/customSheet').then(async (m) => {
         const { saveCustomConfig } = await import('../../sheettrainer/settings');
         void m.openSheetCustom((cfg) => { void saveCustomConfig(cfg).then(() => o.start('sheet', CUSTOM_ID)); });
+      });
+    },
+  };
+  const sheetRhythm: GroupSpec = {
+    heading: 'Rhythm',
+    section: 'sheet-rhythm',
+    levels: RHYTHM_LEVELS.map((l) => ({ levelId: String(l.n), label: String(l.n), title: l.title, key: l.key })),
+    async customKey() { return customRhythmLevel(await loadRhythmCustomConfig()).key; },
+    openCustom() {
+      void import('../sheettrainer/rhythmOptions').then((m) => {
+        void m.openRhythmCustom((cfg) => { void saveRhythmCustomConfig(cfg).then(() => o.start('sheet-rhythm', CUSTOM_ID)); });
       });
     },
   };
@@ -79,7 +92,7 @@ export function buildCards(o: HomeOpts): CardSpec[] {
       // RHYTHM PLUGS IN HERE: once the rhythm chapters exist, add a second group, e.g.
       //   { heading: 'Rhythm', section: 'sheet-rhythm', levels: RHYTHM_LEVELS.map(...), customKey, openCustom: openRhythmCustom }
       // (and give the first group `heading: 'Pitch'`). Its session starter goes into SESSION_STARTERS in trainingApp.ts.
-      groups: [sheetPitch],
+      groups: [sheetPitch, sheetRhythm],
     },
   ];
 }

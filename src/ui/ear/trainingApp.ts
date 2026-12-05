@@ -30,6 +30,17 @@ interface Ctx {
 const SESSION_STARTERS: Partial<Record<SectionId, (c: Ctx) => Promise<Destroyable | null>>> = {
   async intervals(c) { return startEar('intervals', c); },
   async chords(c) { return startEar('chords', c); },
+  async 'sheet-rhythm'(c) {
+    const [{ startRhythmSession }, levels, settings] = await Promise.all([
+      import('../sheettrainer/rhythmSession'),
+      import('../../sheettrainer/rhythmLevels'),
+      import('../../sheettrainer/settings'),
+    ]);
+    if (!c.alive()) return null;
+    const level = c.levelId === CUSTOM_ID ? levels.customRhythmLevel(await settings.loadRhythmCustomConfig()) : levels.getRhythmLevel(Number(c.levelId));
+    if (!level) return null;
+    return startRhythmSession(c.host, level, { onExit: c.exit, ...(c.seed !== undefined ? { seed: c.seed } : {}) });
+  },
   async sheet(c) {
     const [{ startSheetSession }, levels, settings] = await Promise.all([
       import('../sheettrainer/session'),
