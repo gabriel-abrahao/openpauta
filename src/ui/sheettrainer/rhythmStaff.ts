@@ -27,7 +27,7 @@ const mk = (name: string, attrs: Record<string, string | number> = {}, text?: st
   return e;
 };
 
-const BASE_W: Record<string, number> = { w: 46, h: 34, q: 24, e: 15, s: 11.5 };
+const BASE_W: Record<string, number> = { w: 46, h: 34, q: 24, e: 17.5, s: 12 };
 const slotWidth = (v: string, dots: number, tuplet: boolean) => (tuplet ? 13.5 : BASE_W[v]) * (dots ? 1.3 : 1);
 
 export interface RhythmLayout {
